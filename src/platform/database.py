@@ -108,6 +108,14 @@ def init_db():
     
     Base.metadata.create_all(bind=engine)
 
+    # Idempotent index creation for existing databases (e.g., Neon PostgreSQL)
+    try:
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_documents_batch_id ON documents (batch_id)"))
+    except Exception:
+        pass
+
     # Ensure initial admin exists
     try:
         from src.platform.auth.dependencies import bootstrap_default_admin

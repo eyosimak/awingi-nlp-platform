@@ -47,7 +47,7 @@ class Document(Base):
     extraction_status = Column(String(20), default="success")
     error_log = Column(Text, nullable=True)
     pipeline_version = Column(String(20), default="0.1.0")
-    batch_id = Column(String(100), nullable=True)
+    batch_id = Column(String(100), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     sentences = relationship("Sentence", back_populates="document", cascade="all, delete-orphan")

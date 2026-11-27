@@ -65,7 +65,12 @@
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="py-4 px-4">
                                 <div class="font-bold text-slate-900">{{ item.doc.title or item.doc.source_filename }}</div>
-                                <div class="text-[11px] text-slate-400 font-mono mt-0.5 truncate max-w-sm">{{ item.doc.source_filename }}</div>
+                                <div class="text-[11px] text-slate-400 font-mono mt-0.5 truncate max-w-sm">
+                                    {{ item.doc.source_filename }}
+                                    {% if item.doc.batch_id %}
+                                        <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px]" title="Batch ID: {{ item.doc.batch_id }}">batch:{{ item.doc.batch_id[:8] }}</span>
+                                    {% endif %}
+                                </div>
                             </td>
                             <td class="py-4 px-4 capitalize">
                                 <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono font-bold text-[10px] uppercase">
@@ -105,6 +110,13 @@
                                        class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
                                         Review
                                     </a>
+                                    {% if user and user.role == 'admin' and item.doc.batch_id %}
+                                        <form method="POST" action="/documents/batch/{{ item.doc.batch_id }}/delete" onsubmit="return confirm('Admin Rollback: Delete batch {{ item.doc.batch_id[:8] }} and all attached sentences?');">
+                                            <button type="submit" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">
+                                                Rollback Batch
+                                            </button>
+                                        </form>
+                                    {% endif %}
                                     <form method="POST" action="/documents/{{ item.doc.id }}/delete" onsubmit="return confirm('Permanently delete {{ item.doc.source_filename }} and all its sentences?');">
                                         <button type="submit" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors">
                                             Delete

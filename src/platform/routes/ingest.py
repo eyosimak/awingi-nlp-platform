@@ -5,9 +5,10 @@ Bridge for adding authentic Awingi corpus data via REST API or direct browser in
 
 import json
 import uuid
-from typing import Optional
+from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from src.common.schemas import IngestionBatch
 from src.platform.database import get_db
@@ -16,6 +17,130 @@ from src.platform.templates import templates
 from src.platform.auth.dependencies import get_current_user_optional
 
 router = APIRouter(tags=["ingestion"])
+
+
+class DuplicateCheckRequest(BaseModel):
+    """Payload for pre-checking normalized sentences against existing corpus records."""
+
+    normalized_texts: List[str] = Field(default_factory=list, max_length=1000)
+
+
+def _find_existing_texts(db: Session, texts: List[str], document_id: Optional[str] = None) -> set:
+    """
+    Query existing normalized_text values in safe chunks to respect SQL parameter limits
+    across both PostgreSQL and SQLite.
+    """
+    cleaned = list({t.strip() for t in texts if t and t.strip()})
+    if not cleaned:
+        return set()
+
+    existing = set()
+    chunk_size = 400
+    for idx in range(0, len(cleaned), chunk_size):
+        slice_texts = cleaned[idx : idx + chunk_size]
+        query = db.query(Sentence.normalized_text).filter(
+            Sentence.is_duplicate == False,
+            Sentence.normalized_text.in_(slice_texts),
+        )
+        if document_id:
+            query = query.filter(Sentence.document_id == document_id)
+        for (val,) in query.all():
+            existing.add(val)
+    return existing
+
+
+def _persist_ingestion_batch(db: Session, batch: IngestionBatch) -> Dict[str, object]:
+    """
+    Persist an IngestionBatch into PostgreSQL/SQLite.
+    If batch.batch_id matches an existing Document (e.g., chunked browser PDF upload),
+    append sentences to that Document instead of creating duplicate Document entries.
+    """
+    doc_type_val = (
+        batch.document.doc_type.value
+        if hasattr(batch.document.doc_type, "value")
+        else str(batch.document.doc_type)
+    )
+    status_val = (
+        batch.document.extraction_status.value
+        if hasattr(batch.document.extraction_status, "value")
+        else str(batch.document.extraction_status)
+    )
+
+    doc = None
+    if batch.batch_id and (batch.pipeline_version or "").startswith("pdf-client-"):
+        doc = db.query(Document).filter(Document.batch_id == batch.batch_id).first()
+
+    is_existing_doc = doc is not None
+    if not doc:
+        doc = Document(
+            id=str(uuid.uuid4()),
+            source_filename=batch.document.source_filename,
+            doc_type=doc_type_val,
+            title=batch.document.title or "",
+            total_characters=batch.document.total_characters,
+            total_raw_lines=batch.document.total_raw_lines,
+            total_sentences=0,
+            extraction_status=status_val,
+            error_log=batch.document.error_log,
+            pipeline_version=batch.pipeline_version,
+            batch_id=batch.batch_id,
+        )
+        db.add(doc)
+        db.flush()
+
+    # Prevent duplicate inserts when retrying chunks within the same Document/batch
+    existing_in_doc = (
+        _find_existing_texts(
+            db,
+            [s.normalized_text for s in batch.sentences if not s.is_duplicate],
+            document_id=doc.id,
+        )
+        if is_existing_doc
+        else set()
+    )
+
+    added = 0
+    skipped = 0
+    seen_in_payload = set()
+
+    for sent in batch.sentences:
+        if sent.is_duplicate:
+            skipped += 1
+            continue
+
+        norm_key = sent.normalized_text.strip()
+        if norm_key in existing_in_doc or norm_key in seen_in_payload:
+            skipped += 1
+            continue
+        seen_in_payload.add(norm_key)
+
+        sentence = Sentence(
+            id=str(uuid.uuid4()),
+            document_id=doc.id,
+            raw_text=sent.raw_text,
+            normalized_text=sent.normalized_text,
+            language=sent.language or "awn",
+            char_count=sent.char_count,
+            word_count=sent.word_count,
+            is_duplicate=sent.is_duplicate,
+            duplicate_of_id=sent.duplicate_of_id,
+            orthography_standard=sent.orthography_standard or "geez_official",
+            domain=sent.domain or "general",
+            status="pending",
+        )
+        db.add(sentence)
+        added += 1
+
+    doc.total_sentences = (doc.total_sentences or 0) + added
+    db.commit()
+
+    return {
+        "status": "success",
+        "document_id": doc.id,
+        "batch_id": doc.batch_id,
+        "sentences_added": added,
+        "duplicates_skipped": skipped,
+    }
 
 
 @router.get("/ingest", response_class=HTMLResponse)
@@ -44,7 +169,7 @@ async def ingest_manual_text(
     title: str = Form(""),
     doc_type: str = Form("other"),
     domain: str = Form("general"),
-    orthography_standard: str = Form("latin_official"),
+    orthography_standard: str = Form("geez_official"),
     text_content: str = Form(...),
     db: Session = Depends(get_db),
     user=Depends(get_current_user_optional),
@@ -114,57 +239,9 @@ async def ingest_upload_file(
         content = await file.read()
         data = json.loads(content.decode("utf-8"))
         batch = IngestionBatch.model_validate(data)
-
-        doc_type_val = (
-            batch.document.doc_type.value
-            if hasattr(batch.document.doc_type, "value")
-            else str(batch.document.doc_type)
-        )
-        status_val = (
-            batch.document.extraction_status.value
-            if hasattr(batch.document.extraction_status, "value")
-            else str(batch.document.extraction_status)
-        )
-
-        doc = Document(
-            id=str(uuid.uuid4()),
-            source_filename=batch.document.source_filename,
-            doc_type=doc_type_val,
-            title=batch.document.title or "",
-            total_characters=batch.document.total_characters,
-            total_raw_lines=batch.document.total_raw_lines,
-            total_sentences=len(batch.sentences),
-            extraction_status=status_val,
-            error_log=batch.document.error_log,
-            pipeline_version=batch.pipeline_version,
-            batch_id=batch.batch_id,
-        )
-        db.add(doc)
-
-        added = 0
-        for sent in batch.sentences:
-            if sent.is_duplicate:
-                continue
-            sentence = Sentence(
-                id=str(uuid.uuid4()),
-                document_id=doc.id,
-                raw_text=sent.raw_text,
-                normalized_text=sent.normalized_text,
-                language=sent.language or "awn",
-                char_count=sent.char_count,
-                word_count=sent.word_count,
-                is_duplicate=sent.is_duplicate,
-                duplicate_of_id=sent.duplicate_of_id,
-                orthography_standard=sent.orthography_standard or "latin_official",
-                domain=sent.domain or "general",
-                status="pending",
-            )
-            db.add(sentence)
-            added += 1
-
-        db.commit()
+        _persist_ingestion_batch(db, batch)
         return RedirectResponse(
-            url=f"/review?status=pending",
+            url="/review?status=pending",
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
@@ -178,74 +255,25 @@ async def ingest_upload_file(
         )
 
 
+@router.post("/api/ingest/check-duplicates", status_code=status.HTTP_200_OK)
+async def check_duplicates(payload: DuplicateCheckRequest, db: Session = Depends(get_db)):
+    """
+    Pre-check candidate normalized sentences against existing records in PostgreSQL/SQLite.
+    Used by client-side PDF ingestion Dry-Run Preview before chunked upload.
+    """
+    existing = _find_existing_texts(db, payload.normalized_texts)
+    return {"existing_texts": sorted(existing)}
+
+
 @router.post("/api/ingest", status_code=status.HTTP_200_OK)
 async def ingest_batch(batch: IngestionBatch, db: Session = Depends(get_db)):
     """
-    Accept a batch of cleaned sentences from Computer 2's pipeline.
-    Validates strictly against the shared Pydantic contract (src.common.schemas)
-    and persists Document and Sentence records in the database.
+    Accept a batch (or chunk) of cleaned sentences from Computer 2's pipeline or
+    browser-side PDF extractor. Validates strictly against IngestionBatch and persists
+    Document and Sentence records in the database.
     """
     try:
-        doc_type_val = (
-            batch.document.doc_type.value
-            if hasattr(batch.document.doc_type, "value")
-            else str(batch.document.doc_type)
-        )
-        status_val = (
-            batch.document.extraction_status.value
-            if hasattr(batch.document.extraction_status, "value")
-            else str(batch.document.extraction_status)
-        )
-
-        doc = Document(
-            id=str(uuid.uuid4()),
-            source_filename=batch.document.source_filename,
-            doc_type=doc_type_val,
-            title=batch.document.title or "",
-            total_characters=batch.document.total_characters,
-            total_raw_lines=batch.document.total_raw_lines,
-            total_sentences=len(batch.sentences),
-            extraction_status=status_val,
-            error_log=batch.document.error_log,
-            pipeline_version=batch.pipeline_version,
-            batch_id=batch.batch_id,
-        )
-        db.add(doc)
-
-        added = 0
-        skipped = 0
-
-        for sent in batch.sentences:
-            if sent.is_duplicate:
-                skipped += 1
-                continue
-
-            sentence = Sentence(
-                id=str(uuid.uuid4()),
-                document_id=doc.id,
-                raw_text=sent.raw_text,
-                normalized_text=sent.normalized_text,
-                language=sent.language or "awn",
-                char_count=sent.char_count,
-                word_count=sent.word_count,
-                is_duplicate=sent.is_duplicate,
-                duplicate_of_id=sent.duplicate_of_id,
-                orthography_standard=sent.orthography_standard or "latin_official",
-                domain=sent.domain or "general",
-                status="pending",
-            )
-            db.add(sentence)
-            added += 1
-
-        db.commit()
-
-        return {
-            "status": "success",
-            "document_id": doc.id,
-            "sentences_added": added,
-            "duplicates_skipped": skipped,
-        }
-
+        return _persist_ingestion_batch(db, batch)
     except Exception as e:
         db.rollback()
         raise HTTPException(

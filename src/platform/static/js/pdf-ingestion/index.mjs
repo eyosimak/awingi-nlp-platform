@@ -1,0 +1,255 @@
+/**
+ * Client-Side PDF Ingestion Pipeline Orchestrator
+ * Coordinates extraction, Ge'ez filtering, segmentation, deduplication,
+ * IngestionBatch JSON export, and chunked submission to POST /api/ingest.
+ */
+
+import { cleanPages } from "./cleaner.mjs";
+import { deduplicateInMemory, markDatabaseDuplicates } from "./deduplicator.mjs";
+import { extractPdfPages } from "./extractor.mjs";
+import { segmentParagraphs } from "./segmenter.mjs";
+
+export { cleanPages, computeEthiopicMetrics, normalizeGeezText } from "./cleaner.mjs";
+export { deduplicateInMemory, markDatabaseDuplicates } from "./deduplicator.mjs";
+export { extractPdfPages, reconstructPageLines } from "./extractor.mjs";
+export { countWords, segmentParagraphs } from "./segmenter.mjs";
+
+export const PIPELINE_VERSION = "pdf-client-0.2.0";
+
+/**
+ * Generate a UUID v4 identifier safely in browser or Node environments.
+ * @returns {string}
+ */
+export function generateBatchId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+/**
+ * Call backend /api/ingest/check-duplicates to identify sentences already stored.
+ * @param {string[]} normalizedTexts
+ * @returns {Promise<string[]>}
+ */
+export async function fetchExistingDuplicates(normalizedTexts) {
+  if (!normalizedTexts || normalizedTexts.length === 0) return [];
+  const resp = await fetch("/api/ingest/check-duplicates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ normalized_texts: normalizedTexts }),
+  });
+  if (!resp.ok) {
+    throw new Error(`Duplicate check failed (HTTP ${resp.status})`);
+  }
+  const data = await resp.json();
+  return data.existing_texts || [];
+}
+
+/**
+ * Execute the complete client-side PDF preprocessing pipeline for Dry-Run Preview.
+ * @param {File | Blob | ArrayBuffer | Uint8Array} file
+ * @param {{
+ *   startPage?: number,
+ *   endPage?: number,
+ *   minEthiopicRatio?: number,
+ *   minWords?: number,
+ *   skipDbCheck?: boolean,
+ *   onProgress?: (stage: { phase: string, message: string, percent: number }) => void
+ * }} [options]
+ */
+export async function runPdfPipeline(file, options = {}) {
+  const onProgress = typeof options.onProgress === "function" ? options.onProgress : () => {};
+  const minEthiopicRatio = options.minEthiopicRatio ?? 0.7;
+  const minWords = options.minWords ?? 3;
+
+  onProgress({ phase: "extract", message: "Loading PDF document...", percent: 5 });
+
+  const extraction = await extractPdfPages(file, {
+    startPage: options.startPage,
+    endPage: options.endPage,
+    onProgress: ({ currentPage, totalPages, pageNumber }) => {
+      const pct = Math.min(70, Math.round(10 + (currentPage / Math.max(1, totalPages)) * 60));
+      onProgress({
+        phase: "extract",
+        message: `Extracting page ${currentPage} of ${totalPages} (PDF p.${pageNumber})...`,
+        percent: pct,
+      });
+    },
+  });
+
+  onProgress({
+    phase: "clean",
+    message: "Stripping headers/footers and filtering Ge'ez content...",
+    percent: 76,
+  });
+
+  const cleaned = cleanPages(extraction.pagesLines, { minEthiopicRatio });
+
+  onProgress({
+    phase: "segment",
+    message: "Segmenting Ethiopic sentences (።, ፧, ?, !)...",
+    percent: 84,
+  });
+
+  const segmented = segmentParagraphs(cleaned.paragraphs, {
+    minWords,
+    minEthiopicRatio,
+  });
+
+  const inPdf = deduplicateInMemory(segmented.sentences);
+
+  let finalCandidates = inPdf.candidates;
+  let dbDuplicatesSkipped = 0;
+
+  if (!options.skipDbCheck && finalCandidates.length > 0) {
+    onProgress({
+      phase: "dedup",
+      message: "Checking PostgreSQL corpus for existing duplicates...",
+      percent: 92,
+    });
+    const dbCheck = await markDatabaseDuplicates(finalCandidates, fetchExistingDuplicates);
+    finalCandidates = dbCheck.candidates;
+    dbDuplicatesSkipped = dbCheck.dbDuplicatesSkipped;
+  }
+
+  const readyCount = finalCandidates.filter((c) => !c.isDuplicate).length;
+  onProgress({ phase: "ready", message: "Dry-run preview ready.", percent: 100 });
+
+  return {
+    batchId: generateBatchId(),
+    candidates: finalCandidates,
+    summary: {
+      totalPdfPages: extraction.totalPdfPages,
+      processedPages: extraction.processedPages,
+      totalRawCharacters: cleaned.totalRawCharacters,
+      totalRawLines: cleaned.totalRawLines,
+      totalEthiopicLetters: extraction.totalEthiopicLetters,
+      scannedOrLegacyWarning: extraction.scannedOrLegacyWarning,
+      strippedHeadersFootersCount: cleaned.strippedHeadersFootersCount,
+      filteredNonGeezCount: cleaned.filteredNonGeezCount + segmented.filteredFragmentCount,
+      candidateSentencesCount: finalCandidates.length,
+      inPdfDuplicatesSkipped: inPdf.inPdfDuplicatesSkipped,
+      dbDuplicatesSkipped,
+      totalDuplicatesSkipped: inPdf.inPdfDuplicatesSkipped + dbDuplicatesSkipped,
+      readyToSubmitCount: readyCount,
+    },
+  };
+}
+
+/**
+ * Construct an IngestionBatch object strictly conforming to src.common.schemas.
+ * @param {Array<any>} candidates
+ * @param {{
+ *   sourceFilename: string,
+ *   title?: string,
+ *   docType?: string,
+ *   domain?: string,
+ *   orthographyStandard?: string,
+ *   totalCharacters?: number,
+ *   totalRawLines?: number,
+ *   batchId?: string
+ * }} metadata
+ */
+export function buildIngestionBatch(candidates, metadata) {
+  const orthography = metadata.orthographyStandard || "geez_official";
+  const domain = metadata.domain || "general";
+  const batchId = metadata.batchId || generateBatchId();
+
+  return {
+    document: {
+      source_filename: (metadata.sourceFilename || "uploaded_document.pdf").trim(),
+      doc_type: metadata.docType || "textbook",
+      title: (metadata.title || metadata.sourceFilename || "Uploaded PDF").trim(),
+      total_characters: metadata.totalCharacters ?? 0,
+      total_raw_lines: metadata.totalRawLines ?? 0,
+      extraction_status: "success",
+    },
+    sentences: candidates.map((c) => ({
+      raw_text: c.rawText,
+      normalized_text: c.normalizedText,
+      language: "awn",
+      char_count: c.charCount,
+      word_count: c.wordCount,
+      is_duplicate: Boolean(c.isDuplicate),
+      duplicate_of_id: c.duplicateOfId || null,
+      orthography_standard: orthography,
+      domain,
+    })),
+    batch_id: batchId,
+    pipeline_version: PIPELINE_VERSION,
+  };
+}
+
+/**
+ * Submit extracted sentences to POST /api/ingest in size-safe chunks under Vercel's 4.5 MB limit.
+ * Shares a single batch_id across chunks so the backend attaches them to one Document record.
+ * @param {Array<any>} candidates
+ * @param {any} metadata
+ * @param {{
+ *   chunkSize?: number,
+ *   onChunkProgress?: (info: { chunkIndex: number, totalChunks: number, sentencesAdded: number, duplicatesSkipped: number }) => void
+ * }} [options]
+ */
+export async function submitBatchInChunks(candidates, metadata, options = {}) {
+  const chunkSize = options.chunkSize ?? 150;
+  const onChunkProgress =
+    typeof options.onChunkProgress === "function" ? options.onChunkProgress : () => {};
+
+  const activeSentences = (candidates || []).filter((c) => !c.isDuplicate);
+  if (activeSentences.length === 0) {
+    throw new Error("No unique new sentences remain to submit.");
+  }
+
+  const batchId = metadata.batchId || generateBatchId();
+  const totalChunks = Math.ceil(activeSentences.length / chunkSize);
+
+  let documentId = null;
+  let totalAdded = 0;
+  let totalSkipped = 0;
+
+  for (let i = 0; i < totalChunks; i += 1) {
+    const slice = activeSentences.slice(i * chunkSize, (i + 1) * chunkSize);
+    const payload = buildIngestionBatch(slice, { ...metadata, batchId });
+
+    const resp = await fetch("/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (!resp.ok) {
+      let detail = `HTTP ${resp.status}`;
+      try {
+        const errJson = await resp.json();
+        if (errJson.detail) detail = errJson.detail;
+      } catch {
+        // ignore non-JSON error body
+      }
+      throw new Error(`Chunk ${i + 1}/${totalChunks} failed: ${detail}`);
+    }
+
+    const result = await resp.json();
+    documentId = result.document_id || documentId;
+    totalAdded += Number(result.sentences_added || 0);
+    totalSkipped += Number(result.duplicates_skipped || 0);
+
+    onChunkProgress({
+      chunkIndex: i + 1,
+      totalChunks,
+      sentencesAdded: totalAdded,
+      duplicatesSkipped: totalSkipped,
+    });
+  }
+
+  return {
+    documentId,
+    batchId,
+    sentencesAdded: totalAdded,
+    duplicatesSkipped: totalSkipped,
+  };
+}

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from src.platform.database import get_db
 from src.platform.models import Document, Sentence
 from src.platform.templates import templates
-from src.platform.auth.dependencies import get_current_user_optional
+from src.platform.auth.dependencies import get_current_user_optional, require_role
 
 router = APIRouter(tags=["documents"])
 
@@ -110,6 +110,42 @@ async def delete_document(
 
     return RedirectResponse(
         url=f"/documents?message=Document+{filename}+and+all+its+sentences+were+successfully+deleted.",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/documents/batch/{batch_id}/delete")
+async def rollback_batch(
+    batch_id: str,
+    db: Session = Depends(get_db),
+    user=Depends(require_role(["admin"])),
+):
+    """
+    Admin-only rollback of an entire ingestion batch by batch_id.
+    Bulk-deletes all Sentence and Document records associated with the batch.
+    """
+    docs = db.query(Document).filter(Document.batch_id == batch_id).all()
+    if not docs:
+        raise HTTPException(status_code=404, detail="Batch not found")
+
+    doc_ids = [d.id for d in docs]
+    deleted_sentences = (
+        db.query(Sentence)
+        .filter(Sentence.document_id.in_(doc_ids))
+        .delete(synchronize_session=False)
+    )
+    deleted_docs = (
+        db.query(Document)
+        .filter(Document.id.in_(doc_ids))
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+
+    return RedirectResponse(
+        url=(
+            f"/documents?message=Rolled+back+batch+{batch_id[:8]}+"
+            f"({deleted_docs}+document,+{deleted_sentences}+sentences+deleted)."
+        ),
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
