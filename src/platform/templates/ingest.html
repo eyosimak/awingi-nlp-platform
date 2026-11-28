@@ -27,7 +27,7 @@
             <button type="button" @click="tab = 'pdf'"
                     :class="tab === 'pdf' ? 'bg-brand-600 text-white font-semibold' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
                     class="px-4 py-2 rounded-lg text-xs transition-colors">
-                Upload Textbook PDF (Browser Extract)
+                Upload Textbook (.pdf, .docx, .doc)
             </button>
         </div>
     </div>
@@ -138,14 +138,14 @@
         </form>
     </div>
 
-    <!-- Tab 3: Client-Side PDF Textbook Ingestion -->
+    <!-- Tab 3: Client-Side Document Ingestion (.pdf, .docx, .doc) -->
     <div x-show="tab === 'pdf'" x-cloak x-data="pdfIngestionWidget()" class="space-y-6">
         <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
-                    <h2 class="text-base font-bold text-slate-900">Digital PDF Textbook Ingestion (Client-Side)</h2>
+                    <h2 class="text-base font-bold text-slate-900">Digital Document Ingestion (.pdf, .docx, .doc — Client-Side)</h2>
                     <p class="text-xs text-slate-500">
-                        Extracts Ge'ez script locally in your browser via PDF.js, filters English front-matter, segments on <code>።</code>, checks duplicates, and submits in size-safe chunks.
+                        Extracts Ge'ez script locally in your browser from PDF or Word (.docx / .doc) textbooks, filters English front-matter, segments on <code>።</code>, checks duplicates, and submits in size-safe chunks.
                     </p>
                 </div>
                 <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold shrink-0">
@@ -159,13 +159,13 @@
                  @drop.prevent="handleDrop($event)"
                  :class="dragOver ? 'border-brand-500 bg-brand-50/40' : 'border-slate-300 bg-slate-50 hover:bg-slate-100'"
                  class="border-2 border-dashed rounded-xl p-6 text-center transition-colors">
-                <input type="file" accept=".pdf,application/pdf" id="pdfUploadInput" class="hidden" @change="handleFileSelect($event)">
+                <input type="file" accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" id="pdfUploadInput" class="hidden" @change="handleFileSelect($event)">
                 <label for="pdfUploadInput" class="cursor-pointer block">
                     <div class="text-sm font-semibold text-brand-700 hover:text-brand-800">
-                        Click or drop an Institute of Agaw Studies .pdf file here
+                        Click or drop an Institute of Agaw Studies .pdf, .docx, or .doc file here
                     </div>
                     <p class="text-xs text-slate-500 mt-1">
-                        Processed locally on your device &mdash; no large PDF binary is uploaded to the server
+                        Processed locally on your device &mdash; no large document binary is uploaded to the server
                     </p>
                 </label>
                 <div x-show="selectedFile" class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-800">
@@ -217,13 +217,13 @@
                         <option value="geez_archival">Ge'ez Archival</option>
                     </select>
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Start Page (Optional):</label>
+                <div x-show="isPdfSelected">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Start Page (PDF):</label>
                     <input type="number" min="1" x-model.number="startPage" placeholder="1"
                            class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">End Page (Optional):</label>
+                <div x-show="isPdfSelected">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">End Page (PDF):</label>
                     <input type="number" min="1" x-model.number="endPage" placeholder="All"
                            class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
                 </div>
@@ -260,8 +260,8 @@
                         :disabled="!selectedFile || busy"
                         :class="(!selectedFile || busy) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-brand-700'"
                         class="py-2.5 px-6 rounded-lg bg-brand-600 text-white font-semibold text-xs shadow-xs transition-colors">
-                    <span x-show="!extracting">Extract &amp; Preview PDF</span>
-                    <span x-show="extracting">Processing PDF...</span>
+                    <span x-show="!extracting">Extract &amp; Preview Document</span>
+                    <span x-show="extracting">Processing Document...</span>
                 </button>
             </div>
 
@@ -284,7 +284,7 @@
                  class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
                 <div class="font-bold">Low or Zero Unicode Ge'ez Text Detected</div>
                 <p>
-                    This PDF yielded very few Unicode Ethiopic characters (<span class="font-mono" x-text="summary ? summary.totalEthiopicLetters : 0"></span> letters).
+                    This file yielded very few Unicode Ethiopic characters (<span class="font-mono" x-text="summary ? summary.totalEthiopicLetters : 0"></span> letters).
                     It may be a scanned image PDF (requiring OCR) or encoded with a legacy non-Unicode Ge'ez font (such as Power Geez or Visual Geez).
                 </p>
             </div>
@@ -293,7 +293,7 @@
             <div x-show="submitSuccess"
                  class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <div class="font-bold">PDF Batch Saved to Corpus</div>
+                    <div class="font-bold">Document Batch Saved to Corpus</div>
                     <p class="mt-0.5">
                         Added <span class="font-mono font-bold" x-text="submitSuccess ? submitSuccess.sentencesAdded : 0"></span> pending sentences
                         (Batch ID: <span class="font-mono" x-text="submitSuccess ? submitSuccess.batchId.slice(0, 8) : ''"></span>).
@@ -476,6 +476,9 @@ function pdfIngestionWidget() {
         previewPage: 1,
         pageSize: 50,
 
+        get isPdfSelected() {
+            return !this.selectedFile || this.selectedFile.name.toLowerCase().endsWith('.pdf');
+        },
         get filteredRows() {
             if (!this.hideDuplicates) return this.candidates;
             return this.candidates.filter(c => !c.isDuplicate);
@@ -493,13 +496,14 @@ function pdfIngestionWidget() {
 
         setFile(file) {
             if (!file) return;
-            if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-                this.pdfError = 'Please select a valid .pdf file.';
+            const lower = file.name.toLowerCase();
+            if (!lower.endsWith('.pdf') && !lower.endsWith('.docx') && !lower.endsWith('.doc')) {
+                this.pdfError = 'Please select a valid .pdf, .docx, or .doc file.';
                 return;
             }
             this.selectedFile = file;
             this.sourceFilename = file.name;
-            const stem = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+            const stem = file.name.replace(/\.(pdf|docx|doc)$/i, '').replace(/[_-]+/g, ' ').trim();
             this.title = stem;
             this.pdfError = '';
             this.submitSuccess = null;
@@ -579,7 +583,7 @@ function pdfIngestionWidget() {
             const blob = new Blob([JSON.stringify(batch, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            const base = (this.sourceFilename || 'awingi_batch').replace(/\.pdf$/i, '');
+            const base = (this.sourceFilename || 'awingi_batch').replace(/\.(pdf|docx|doc)$/i, '');
             a.href = url;
             a.download = base + '.batch.json';
             document.body.appendChild(a);

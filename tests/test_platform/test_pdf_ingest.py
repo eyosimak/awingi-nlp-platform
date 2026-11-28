@@ -220,13 +220,19 @@ async def test_admin_batch_rollback_rbac(client: AsyncClient, db: Session):
 
 @pytest.mark.asyncio
 async def test_ingest_pdf_ui_and_vendor_assets_served(client: AsyncClient):
-    """Verify /ingest shows PDF tab and static pdf.js worker assets load with HTTP 200."""
+    """Verify /ingest shows multi-format upload tab and all static PDF/Word vendor assets load."""
     ingest_resp = await client.get("/ingest")
     assert ingest_resp.status_code == 200
-    assert "Upload Textbook PDF (Browser Extract)" in ingest_resp.text
+    assert "Upload Textbook (.pdf, .docx, .doc)" in ingest_resp.text
     assert "Dry-Run Extraction Preview" in ingest_resp.text
 
-    worker_resp = await client.get("/static/vendor/pdfjs/pdf.worker.min.mjs")
-    assert worker_resp.status_code == 200
-    mjs_resp = await client.get("/static/js/pdf-ingestion/index.mjs")
-    assert mjs_resp.status_code == 200
+    for asset_path in [
+        "/static/vendor/pdfjs/pdf.worker.min.mjs",
+        "/static/vendor/word/jszip.min.js",
+        "/static/vendor/word/cfb.min.js",
+        "/static/js/pdf-ingestion/index.mjs",
+        "/static/js/pdf-ingestion/docx-extractor.mjs",
+        "/static/js/pdf-ingestion/doc-extractor.mjs",
+    ]:
+        asset_resp = await client.get(asset_path)
+        assert asset_resp.status_code == 200, f"Missing static asset: {asset_path}"

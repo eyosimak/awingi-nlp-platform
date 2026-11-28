@@ -14,7 +14,16 @@ import {
   markDatabaseDuplicates,
 } from "../../src/platform/static/js/pdf-ingestion/deduplicator.mjs";
 import { reconstructPageLines } from "../../src/platform/static/js/pdf-ingestion/extractor.mjs";
-import { buildIngestionBatch } from "../../src/platform/static/js/pdf-ingestion/index.mjs";
+import {
+  buildIngestionBatch,
+  decodeRtfText,
+  extractDocPages,
+  extractDocxPages,
+  parseDocxXmlParagraphs,
+  runDocumentPipeline,
+} from "../../src/platform/static/js/pdf-ingestion/index.mjs";
+import { loadCFB } from "../../src/platform/static/js/pdf-ingestion/doc-extractor.mjs";
+import { loadJSZip } from "../../src/platform/static/js/pdf-ingestion/docx-extractor.mjs";
 import { segmentParagraphs } from "../../src/platform/static/js/pdf-ingestion/segmenter.mjs";
 
 test("detects Ge'ez & Awingi-specific fidels while excluding Ge'ez punctuation", () => {
@@ -226,4 +235,139 @@ test("segmentParagraphs splits oversized clause chains and drops unpunctuated ru
   assert.equal(sentences[0].normalizedText, "አዊ አገውኺ ቁትርስ ጝና ቕርፅ ፅንስ ብስታ አንትርስ");
   assert.equal(sentences[1].normalizedText, "ድንኽዋ ክዳ አገውኺ ተገኜ እላፎ ቑሴይላኪ ላምባው ውፍቺ ፍቻላኪ።");
   assert.equal(filteredOverlongCount, 1);
+});
+
+test("parseDocxXmlParagraphs extracts Ge'ez paragraphs and skips deleted/field noise", () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    <w:body>
+      <w:p><w:r><w:t>Institute of Agaw Studies</w:t></w:r></w:p>
+      <w:p>
+        <w:r><w:instrText>TOC \\o "1-3"</w:instrText></w:r>
+        <w:r><w:t>1. አዊ አገውኺ ቁትርስ።</w:t></w:r>
+        <w:del><w:r><w:delText>DELETED</w:delText></w:r></w:del>
+      </w:p>
+      <w:tbl><w:tr><w:tc>
+        <w:p><w:r><w:t>ድንኽዋ ክዳ አገውኺ።</w:t></w:r></w:p>
+      </w:tc></w:tr></w:tbl>
+    </w:body>
+  </w:document>`;
+
+  const lines = parseDocxXmlParagraphs(xml);
+  assert.deepEqual(lines, [
+    "Institute of Agaw Studies",
+    "",
+    "1. አዊ አገውኺ ቁትርስ።",
+    "",
+    "ድንኽዋ ክዳ አገውኺ።",
+  ]);
+});
+
+test("runDocumentPipeline processes real .docx archive end-to-end", async () => {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip();
+  zip.file(
+    "word/document.xml",
+    `<?xml version="1.0" encoding="UTF-8"?>
+    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:body>
+        <w:p><w:r><w:t>Preface in English should be ignored.</w:t></w:r></w:p>
+        <w:p><w:r><w:t>1. አዊ አገውኺ ቁትርስ። ጝና ቕርፅ ፅንስ አንትርስ።</w:t></w:r></w:p>
+        <w:p><w:r><w:t>አዊ አገውኺ ቁትርስ።</w:t></w:r></w:p>
+      </w:body>
+    </w:document>`
+  );
+  zip.file("word/header1.xml", `<w:hdr><w:p><w:r><w:t>Header noise</w:t></w:r></w:p></w:hdr>`);
+
+  const buf = await zip.generateAsync({ type: "uint8array" });
+  const result = await runDocumentPipeline(buf, {
+    filename: "agaw_grammar.docx",
+    skipDbCheck: true,
+  });
+
+  assert.equal(result.summary.format, "docx");
+  assert.equal(result.summary.inPdfDuplicatesSkipped, 1);
+  assert.deepEqual(
+    result.candidates.filter((c) => !c.isDuplicate).map((c) => c.normalizedText),
+    ["አዊ አገውኺ ቁትርስ።", "ጝና ቕርፅ ፅንስ አንትርስ።"]
+  );
+});
+
+test("decodeRtfText decodes signed Ge'ez \\uN escapes inside RTF .doc files", () => {
+  // \u4608 = አ? wait: 4608 = 0x1200 (ሀ), 4768 = 0x12A0 (አ), 4893 = 0x131D (ጝ)
+  const rtf =
+    String.raw`{\rtf1\ansi{\fonttbl{\f0 Nyala;}}\uc1 ` +
+    String.raw`\u4768?\u4810? \u4768?\u4872?\u4813?\u4794? \u4673?\u4725?\u4653?\u4661?\u4962?\par` +
+    String.raw`}`;
+  const decoded = decodeRtfText(rtf).trim();
+  assert.equal(decoded, "አዊ አገውኺ ቁትርስ።");
+});
+
+test("extractDocPages decodes real OLE2 binary .doc with UTF-16LE Ge'ez + compressed ANSI pieces", async () => {
+  const CFB = await loadCFB();
+
+  // Build authentic WordDocument stream (FibBase + ccpText + fcClx/lcbClx + text area)
+  const ansiText = "English Header\r";
+  const geezText = "አዊ አገውኺ ቁትርስ። ጝና ቕርፅ ፅንስ።\r";
+  const textAreaStart = 0x0400; // byte offset 1024 inside WordDocument
+
+  const ansiBytes = Buffer.from(ansiText, "latin1");
+  const geezBytes = Buffer.from(geezText, "utf16le");
+  const geezOffset = textAreaStart + ansiBytes.length;
+
+  const wordDoc = new Uint8Array(geezOffset + geezBytes.length);
+  const wdView = new DataView(wordDoc.buffer);
+  wdView.setUint16(0x00, 0xa5ec, true); // wIdent
+  wdView.setUint16(0x02, 0x00c1, true); // nFib (Word 97+)
+  wdView.setUint16(0x0a, 0x0200, true); // flags -> fWhichTblStm = 1Table
+  wdView.setInt32(0x4c, ansiText.length + geezText.length, true); // ccpText
+
+  // Build 1Table Clx: type 0x02 (Pcdt), 2 pieces => PlcPcd len = 4 + 2*12 = 28 bytes
+  const tableStream = new Uint8Array(33);
+  const tsView = new DataView(tableStream.buffer);
+  tableStream[0] = 0x02; // Pcdt
+  tsView.setUint32(1, 28, true);
+  // aCP: [0, ansiLen, totalLen]
+  tsView.setUint32(5, 0, true);
+  tsView.setUint32(9, ansiText.length, true);
+  tsView.setUint32(13, ansiText.length + geezText.length, true);
+  // Pcd 0 (8 bytes at 17): compressed ANSI (fcRaw = (offset << 1) | 0x40000000)
+  tsView.setUint32(17 + 2, (textAreaStart << 1) | 0x40000000, true);
+  // Pcd 1 (8 bytes at 25): uncompressed UTF-16LE (fcRaw = geezOffset)
+  tsView.setUint32(25 + 2, geezOffset, true);
+
+  wdView.setUint32(0x01a2, 0, true); // fcClx = 0
+  wdView.setUint32(0x01a6, tableStream.length, true); // lcbClx
+
+  wordDoc.set(ansiBytes, textAreaStart);
+  wordDoc.set(geezBytes, geezOffset);
+
+  const cfb = CFB.utils.cfb_new();
+  CFB.utils.cfb_add(cfb, "WordDocument", wordDoc);
+  CFB.utils.cfb_add(cfb, "1Table", tableStream);
+  const docBinary = CFB.write(cfb, { type: "array" });
+
+  const result = await runDocumentPipeline(new Uint8Array(docBinary), {
+    filename: "legacy_word.doc",
+    skipDbCheck: true,
+  });
+
+  assert.equal(result.summary.format, "doc-binary");
+  assert.deepEqual(
+    result.candidates.filter((c) => !c.isDuplicate).map((c) => c.normalizedText),
+    ["አዊ አገውኺ ቁትርስ።", "ጝና ቕርፅ ፅንስ።"]
+  );
+});
+
+test("extractDocPages seamlessly handles .docx saved with a .doc filename", async () => {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip();
+  zip.file(
+    "word/document.xml",
+    `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>ድንኽዋ ክዳ አገውኺ።</w:t></w:r></w:p></w:body></w:document>`
+  );
+  const buf = await zip.generateAsync({ type: "uint8array" });
+  const extracted = await extractDocPages(buf);
+  assert.equal(extracted.format, "doc-ooxml");
+  assert.deepEqual(extracted.pagesLines[0], ["ድንኽዋ ክዳ አገውኺ።"]);
 });
