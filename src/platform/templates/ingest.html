@@ -200,7 +200,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-5 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-6 gap-4">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Semantic Domain:</label>
                     <select x-model="domain" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
@@ -228,20 +228,31 @@
                            class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Min Words / Sentence:</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Min Words:</label>
                     <input type="number" min="1" max="15" x-model.number="minWords"
+                           class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Max Words:</label>
+                    <input type="number" min="10" max="120" x-model.number="maxWords"
                            class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
                 </div>
             </div>
 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
-                <div class="flex-1 max-w-sm">
-                    <div class="flex justify-between text-xs mb-1">
-                        <span class="font-semibold text-slate-700">Ge'ez Script Filter Threshold:</span>
-                        <span class="font-mono font-bold text-brand-700" x-text="minEthiopicPct + '%'"></span>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-6 flex-1">
+                    <div class="flex-1 max-w-xs">
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="font-semibold text-slate-700">Ge'ez Script Filter Threshold:</span>
+                            <span class="font-mono font-bold text-brand-700" x-text="minEthiopicPct + '%'"></span>
+                        </div>
+                        <input type="range" min="40" max="95" step="5" x-model.number="minEthiopicPct"
+                               class="w-full accent-brand-600 cursor-pointer">
                     </div>
-                    <input type="range" min="40" max="95" step="5" x-model.number="minEthiopicPct"
-                           class="w-full accent-brand-600 cursor-pointer">
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer">
+                        <input type="checkbox" x-model="cleanPunctuation" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <span>Strip unnecessary punctuation &amp; list numbers</span>
+                    </label>
                 </div>
 
                 <button type="button"
@@ -341,7 +352,9 @@
                 <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
                     <div class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Ready Sentences</div>
                     <div class="text-xl font-bold text-emerald-900 font-mono mt-1" x-text="readyCount"></div>
-                    <div class="text-[11px] text-emerald-700 mt-0.5">of <span x-text="candidates.length"></span> candidates</div>
+                    <div class="text-[11px] text-emerald-700 mt-0.5">
+                        avg <span class="font-mono font-semibold" x-text="summary?.avgWordsPerSentence ?? 0"></span>w &bull; <span x-text="candidates.length"></span> total
+                    </div>
                 </div>
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
                     <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">English / Noise Filtered</div>
@@ -446,6 +459,8 @@ function pdfIngestionWidget() {
         endPage: '',
         minEthiopicPct: 70,
         minWords: 3,
+        maxWords: 40,
+        cleanPunctuation: true,
 
         busy: false,
         extracting: false,
@@ -529,6 +544,8 @@ function pdfIngestionWidget() {
                     endPage: this.endPage ? Number(this.endPage) : undefined,
                     minEthiopicRatio: this.minEthiopicPct / 100,
                     minWords: Math.max(1, Number(this.minWords || 3)),
+                    maxWords: Math.max(10, Number(this.maxWords || 40)),
+                    cleanPunctuation: Boolean(this.cleanPunctuation),
                     onProgress: (stage) => {
                         this.progressMessage = stage.message;
                         this.progressPercent = stage.percent;

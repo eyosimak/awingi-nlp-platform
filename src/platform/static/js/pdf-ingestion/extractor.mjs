@@ -136,8 +136,52 @@ function detectTwoColumnGutter(rows, minColumnGap = 45) {
 }
 
 /**
+ * Compute median vertical step between consecutive visual rows on a page
+ * so real paragraph gaps can be preserved as blank-line breaks.
+ * @param {Array<{ y: number }>} rows
+ * @returns {number}
+ */
+function estimateLineStep(rows) {
+  const steps = [];
+  for (let i = 1; i < rows.length; i += 1) {
+    const dy = rows[i - 1].y - rows[i].y;
+    if (dy > 2 && dy < 80) {
+      steps.push(dy);
+    }
+  }
+  if (steps.length === 0) return 18;
+  steps.sort((a, b) => a - b);
+  return steps[Math.floor(steps.length / 2)];
+}
+
+/**
+ * Emit joined lines for a single ordered list of rows, inserting "" whenever
+ * vertical spacing indicates a genuine paragraph break.
+ * @param {Array<{ y: number, segments: Array<any> }>} orderedRows
+ * @param {number} paragraphGapThreshold
+ * @returns {string[]}
+ */
+function emitLinesWithParagraphBreaks(orderedRows, paragraphGapThreshold) {
+  const out = [];
+  let prevY = null;
+
+  for (const row of orderedRows) {
+    const line = joinRowSegments(row.segments);
+    if (!line) continue;
+
+    if (prevY !== null && prevY - row.y > paragraphGapThreshold) {
+      out.push("");
+    }
+    out.push(line);
+    prevY = row.y;
+  }
+
+  return out;
+}
+
+/**
  * Reconstruct natural reading-order lines from PDF.js text items.
- * Handles baseline alignment noise and two-column page layouts.
+ * Handles baseline alignment noise, vertical paragraph breaks, and two-column page layouts.
  * @param {Array<any>} items
  * @param {{ yTolerance?: number, minColumnGap?: number }} [options]
  * @returns {string[]}
@@ -149,20 +193,28 @@ export function reconstructPageLines(items, options = {}) {
   const rows = groupItemsByBaseline(items, yTolerance);
   if (rows.length === 0) return [];
 
+  const medianStep = estimateLineStep(rows);
+  const paragraphGapThreshold = medianStep * 1.55;
+
   const gutterX = detectTwoColumnGutter(rows, minColumnGap);
   if (gutterX === null) {
-    return rows.map((row) => joinRowSegments(row.segments)).filter(Boolean);
+    return emitLinesWithParagraphBreaks(rows, paragraphGapThreshold);
   }
 
   // Split multi-column region cleanly while keeping full-width spanning lines in place
   const lines = [];
-  let leftCol = [];
-  let rightCol = [];
+  let leftRows = [];
+  let rightRows = [];
 
   const flushColumns = () => {
-    lines.push(...leftCol, ...rightCol);
-    leftCol = [];
-    rightCol = [];
+    if (leftRows.length > 0) {
+      lines.push(...emitLinesWithParagraphBreaks(leftRows, paragraphGapThreshold));
+    }
+    if (rightRows.length > 0) {
+      lines.push(...emitLinesWithParagraphBreaks(rightRows, paragraphGapThreshold));
+    }
+    leftRows = [];
+    rightRows = [];
   };
 
   for (const row of rows) {
@@ -181,12 +233,10 @@ export function reconstructPageLines(items, options = {}) {
     const rightSegs = row.segments.filter((s) => s.x + s.width / 2 > gutterX);
 
     if (leftSegs.length > 0) {
-      const l = joinRowSegments(leftSegs);
-      if (l) leftCol.push(l);
+      leftRows.push({ y: row.y, segments: leftSegs });
     }
     if (rightSegs.length > 0) {
-      const r = joinRowSegments(rightSegs);
-      if (r) rightCol.push(r);
+      rightRows.push({ y: row.y, segments: rightSegs });
     }
   }
 

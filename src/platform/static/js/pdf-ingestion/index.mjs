@@ -9,7 +9,7 @@ import { deduplicateInMemory, markDatabaseDuplicates } from "./deduplicator.mjs"
 import { extractPdfPages } from "./extractor.mjs";
 import { segmentParagraphs } from "./segmenter.mjs";
 
-export { cleanPages, computeEthiopicMetrics, normalizeGeezText } from "./cleaner.mjs";
+export { cleanGeezPunctuation, cleanPages, computeEthiopicMetrics, normalizeGeezText } from "./cleaner.mjs";
 export { deduplicateInMemory, markDatabaseDuplicates } from "./deduplicator.mjs";
 export { extractPdfPages, reconstructPageLines } from "./extractor.mjs";
 export { countWords, segmentParagraphs } from "./segmenter.mjs";
@@ -58,6 +58,8 @@ export async function fetchExistingDuplicates(normalizedTexts) {
  *   endPage?: number,
  *   minEthiopicRatio?: number,
  *   minWords?: number,
+ *   maxWords?: number,
+ *   cleanPunctuation?: boolean,
  *   skipDbCheck?: boolean,
  *   onProgress?: (stage: { phase: string, message: string, percent: number }) => void
  * }} [options]
@@ -66,6 +68,8 @@ export async function runPdfPipeline(file, options = {}) {
   const onProgress = typeof options.onProgress === "function" ? options.onProgress : () => {};
   const minEthiopicRatio = options.minEthiopicRatio ?? 0.7;
   const minWords = options.minWords ?? 3;
+  const maxWords = options.maxWords ?? 40;
+  const cleanPunctuation = options.cleanPunctuation ?? true;
 
   onProgress({ phase: "extract", message: "Loading PDF document...", percent: 5 });
 
@@ -84,11 +88,14 @@ export async function runPdfPipeline(file, options = {}) {
 
   onProgress({
     phase: "clean",
-    message: "Stripping headers/footers and filtering Ge'ez content...",
+    message: "Stripping headers/footers, cleaning punctuation, and filtering Ge'ez content...",
     percent: 76,
   });
 
-  const cleaned = cleanPages(extraction.pagesLines, { minEthiopicRatio });
+  const cleaned = cleanPages(extraction.pagesLines, {
+    minEthiopicRatio,
+    cleanPunctuation,
+  });
 
   onProgress({
     phase: "segment",
@@ -98,7 +105,9 @@ export async function runPdfPipeline(file, options = {}) {
 
   const segmented = segmentParagraphs(cleaned.paragraphs, {
     minWords,
+    maxWords,
     minEthiopicRatio,
+    cleanPunctuation,
   });
 
   const inPdf = deduplicateInMemory(segmented.sentences);
@@ -117,7 +126,12 @@ export async function runPdfPipeline(file, options = {}) {
     dbDuplicatesSkipped = dbCheck.dbDuplicatesSkipped;
   }
 
-  const readyCount = finalCandidates.filter((c) => !c.isDuplicate).length;
+  const readyItems = finalCandidates.filter((c) => !c.isDuplicate);
+  const readyCount = readyItems.length;
+  const avgWords =
+    readyCount > 0
+      ? Number((readyItems.reduce((sum, r) => sum + r.wordCount, 0) / readyCount).toFixed(1))
+      : 0;
   onProgress({ phase: "ready", message: "Dry-run preview ready.", percent: 100 });
 
   return {
@@ -131,12 +145,17 @@ export async function runPdfPipeline(file, options = {}) {
       totalEthiopicLetters: extraction.totalEthiopicLetters,
       scannedOrLegacyWarning: extraction.scannedOrLegacyWarning,
       strippedHeadersFootersCount: cleaned.strippedHeadersFootersCount,
-      filteredNonGeezCount: cleaned.filteredNonGeezCount + segmented.filteredFragmentCount,
+      filteredNonGeezCount:
+        cleaned.filteredNonGeezCount +
+        segmented.filteredFragmentCount +
+        segmented.filteredOverlongCount,
+      filteredOverlongCount: segmented.filteredOverlongCount,
       candidateSentencesCount: finalCandidates.length,
       inPdfDuplicatesSkipped: inPdf.inPdfDuplicatesSkipped,
       dbDuplicatesSkipped,
       totalDuplicatesSkipped: inPdf.inPdfDuplicatesSkipped + dbDuplicatesSkipped,
       readyToSubmitCount: readyCount,
+      avgWordsPerSentence: avgWords,
     },
   };
 }

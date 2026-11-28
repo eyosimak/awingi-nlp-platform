@@ -1,7 +1,8 @@
 /**
  * Ge'ez-aware PDF Text Cleaner & Script Filter
  * Handles repeating headers/footers, standalone page numbers, wrapped prose
- * reconstruction, NFKC normalization, and Ethiopic script ratio filtering.
+ * reconstruction, NFKC normalization, Ge'ez punctuation cleanup, and Ethiopic
+ * script ratio filtering.
  */
 
 const ETHIOPIC_BLOCKS = [
@@ -12,8 +13,9 @@ const ETHIOPIC_BLOCKS = [
 ];
 
 const LETTER_RE = /\p{L}/u;
-const TERMINAL_PUNCT_RE = /[።፧?!:፦]$/u;
-const LIST_OR_BULLET_RE = /^(?:[-•▪◦*]|\d+[.)]|[፩-፼]+[.)]|[ሀ-ፐ][.)])\s+/u;
+const TERMINAL_PUNCT_RE = /(?:[።፧?!:፦፤;]|፡፡|::)$/u;
+const LIST_OR_BULLET_RE =
+  /^(?:[-•▪▫◦●○■□❖➤➢➣✓✔★☆*+]|\(\d{1,3}\)|\[\d{1,3}\]|\d{1,4}[.),:/]|[፩-፼]+[.),:]|[\u1200-\u135A][.)/])\s*/u;
 const STANDALONE_PAGE_NUM_RE =
   /^(?:[-–—[\]()]*\s*\d{1,4}\s*[-–—[\]()]*|(?:page|p\.?|ገጽ|ገፅ)\s*\d{1,4}(?:\s*(?:of|\/)\s*\d{1,4})?|[ivxlcdm]{1,6})$/iu;
 
@@ -85,6 +87,60 @@ export function normalizeGeezText(text) {
 }
 
 /**
+ * Strip unnecessary PDF/textbook punctuation artifacts while keeping valid
+ * Ge'ez sentence & clause punctuation (።, ፧, ፣, ፤, ?, !).
+ * @param {string} text
+ * @returns {string}
+ */
+export function cleanGeezPunctuation(text) {
+  let out = normalizeGeezText(text);
+  if (!out) return "";
+
+  // Convert legacy double word-space / ASCII double-colon terminators into standard Ge'ez full stop ።
+  out = out.replace(/፡፡|::/gu, "።");
+
+  // Convert single Ethiopic word-separator colon (U+1361) into standard space
+  out = out.replace(/፡/gu, " ");
+
+  // Remove Private Use Area font symbols (Word/PowerGeez bullets) and decorative glyphs
+  out = out.replace(/[\uE000-\uF8FF•▪▫◦●○■□❖➤➢➣✓✔★☆※§¶¦|\\^~@#$]/gu, " ");
+
+  // Remove textbook fill-in-the-blank runs (____, ....., -----, =====, ****)
+  out = out.replace(/_{2,}|\.{3,}|…+|-{3,}|={2,}|\*{2,}|~{2,}/g, " ");
+
+  // Remove inline citation/footnote number markers and empty brackets
+  out = out.replace(/\(\s*\d{1,3}\s*\)|\[\s*\d{1,3}\s*\]|\(\s*\)|\[\s*\]|\{\s*\}/g, " ");
+
+  // Strip leading list numbering / bullet prefixes (e.g. "490, ", "1. ", "፩) ", "ሀ. ")
+  for (let i = 0; i < 2; i += 1) {
+    out = out.replace(LIST_OR_BULLET_RE, "").trim();
+  }
+
+  // Collapse repeated punctuation and normalize mixed Ethiopic/ASCII end stops
+  out = out
+    .replace(/[።.]{2,}|።\.|\.።/gu, "።")
+    .replace(/፣{2,}/gu, "፣")
+    .replace(/፤{2,}/gu, "፤")
+    .replace(/,{2,}/g, ",")
+    .replace(/\?{2,}/g, "?")
+    .replace(/!{2,}/g, "!")
+    .replace(/፧{2,}/gu, "፧");
+
+  // Remove space before punctuation, ensure space after internal clause punctuation
+  out = out
+    .replace(/\s+([።፣፤፥፧?!.,;:])/gu, "$1")
+    .replace(/([፣፤,;])(?=\p{L})/gu, "$1 ");
+
+  // Remove stray isolated symbol tokens surrounded by whitespace
+  out = out.replace(/(?:^|\s)[-–—/*+_=]+(?=\s|$)/gu, " ");
+
+  // Strip stray leading punctuation artifacts
+  out = out.replace(/^[\s,፣፤:;.\-–—/?!*+_=()[\]{}]+/gu, "");
+
+  return normalizeGeezText(out);
+}
+
+/**
  * Check if a line is just a standalone page number or "Page N" marker.
  * @param {string} line
  * @returns {boolean}
@@ -106,7 +162,8 @@ function headerFooterSignature(line) {
 
 /**
  * Strip repeating running headers and footers across multi-page documents.
- * Inspects the top 2 and bottom 2 non-empty lines of each page.
+ * Inspects the top 2 and bottom 2 non-empty lines of each page while preserving
+ * empty-string paragraph breaks.
  * @param {string[][]} pagesLines
  * @returns {{ pages: string[][], strippedCount: number }}
  */
@@ -130,9 +187,7 @@ export function stripRepeatingHeadersFooters(pagesLines) {
     for (const idx of edgeIndices) {
       const candidate = nonEmpty[idx];
       if (!candidate) continue;
-      // Standalone page numbers are handled separately and should not collapse to '#'
       if (isStandalonePageNumber(candidate)) continue;
-      // Only treat shorter edge lines as running headers/footers, not full prose paragraphs
       if (candidate.length > 120) continue;
       const sig = headerFooterSignature(candidate);
       if (!sig) continue;
@@ -149,15 +204,19 @@ export function stripRepeatingHeadersFooters(pagesLines) {
   }
 
   let strippedCount = 0;
-  const cleanedPages = pagesLines.map((lines) => {
-    const nonEmpty = lines.map((l) => l.trim()).filter(Boolean);
-    if (nonEmpty.length === 0) return [];
-    const lastIdx = nonEmpty.length - 1;
+  const cleanedPages = pagesLines.map((rawLines) => {
+    const nonEmptyCount = rawLines.filter((l) => l.trim().length > 0).length;
+    if (nonEmptyCount === 0) return [];
 
-    return nonEmpty.filter((line, idx) => {
-      const isEdge = idx <= 1 || idx >= lastIdx - 1;
+    let nonEmptySeen = 0;
+    return rawLines.filter((rawLine) => {
+      const trimmed = rawLine.trim();
+      if (!trimmed) return true; // Keep paragraph gap markers
+      const pos = nonEmptySeen;
+      nonEmptySeen += 1;
+      const isEdge = pos <= 1 || pos >= nonEmptyCount - 2;
       if (!isEdge) return true;
-      const sig = headerFooterSignature(line);
+      const sig = headerFooterSignature(trimmed);
       if (repeatingSigs.has(sig)) {
         strippedCount += 1;
         return false;
@@ -171,16 +230,20 @@ export function stripRepeatingHeadersFooters(pagesLines) {
 
 /**
  * Rejoin soft-wrapped prose lines inside a single page into coherent paragraphs.
+ * Respects vertical blank-line breaks, terminal punctuation, short headings,
+ * and list items to avoid merging unrelated lines into overly long sentences.
  * @param {string[]} lines
+ * @param {{ cleanPunctuation?: boolean }} [options]
  * @returns {string[]}
  */
-export function rejoinWrappedLines(lines) {
+export function rejoinWrappedLines(lines, options = {}) {
+  const shouldCleanPunct = options.cleanPunctuation ?? true;
   const paragraphs = [];
   let buffer = "";
 
   for (const rawLine of lines) {
-    const line = normalizeGeezText(rawLine);
-    if (!line) {
+    const trimmed = normalizeGeezText(rawLine);
+    if (!trimmed) {
       if (buffer) {
         paragraphs.push(buffer);
         buffer = "";
@@ -188,21 +251,27 @@ export function rejoinWrappedLines(lines) {
       continue;
     }
 
+    const lineStartsList = LIST_OR_BULLET_RE.test(trimmed);
+    const cleanedLine = shouldCleanPunct ? cleanGeezPunctuation(trimmed) : trimmed;
+    if (!cleanedLine) continue;
+
     if (!buffer) {
-      buffer = line;
+      buffer = cleanedLine;
       continue;
     }
 
     const prevEndsTerminal = TERMINAL_PUNCT_RE.test(buffer);
-    const nextIsListOrHeading = LIST_OR_BULLET_RE.test(line);
+    const prevWordCount = buffer.split(/\s+/).filter(Boolean).length;
+    const prevLooksLikeHeading =
+      prevWordCount <= 2 && buffer.length <= 18 && !/[፣,]$/.test(buffer);
 
-    if (prevEndsTerminal || nextIsListOrHeading) {
+    if (prevEndsTerminal || lineStartsList || prevLooksLikeHeading) {
       paragraphs.push(buffer);
-      buffer = line;
+      buffer = cleanedLine;
     } else if (buffer.endsWith("-") && !buffer.endsWith(" -")) {
-      buffer = buffer.slice(0, -1) + line;
+      buffer = buffer.slice(0, -1) + cleanedLine;
     } else {
-      buffer = `${buffer} ${line}`;
+      buffer = `${buffer} ${cleanedLine}`;
     }
   }
 
@@ -217,7 +286,7 @@ export function rejoinWrappedLines(lines) {
  * Clean extracted pages, strip layout noise, rejoin wrapped lines, and filter out
  * non-Ge'ez / English blocks below `minEthiopicRatio`.
  * @param {string[][]} pagesLines
- * @param {{ minEthiopicRatio?: number }} [options]
+ * @param {{ minEthiopicRatio?: number, cleanPunctuation?: boolean }} [options]
  * @returns {{
  *   paragraphs: string[],
  *   filteredNonGeezCount: number,
@@ -228,6 +297,7 @@ export function rejoinWrappedLines(lines) {
  */
 export function cleanPages(pagesLines, options = {}) {
   const minEthiopicRatio = options.minEthiopicRatio ?? 0.7;
+  const cleanPunctuation = options.cleanPunctuation ?? true;
 
   let totalRawLines = 0;
   let totalRawCharacters = 0;
@@ -247,8 +317,10 @@ export function cleanPages(pagesLines, options = {}) {
   let filteredNonGeezCount = 0;
 
   for (const pageLines of noHeaderPages) {
-    const contentLines = pageLines.filter((line) => !isStandalonePageNumber(line));
-    const pageParagraphs = rejoinWrappedLines(contentLines);
+    const contentLines = pageLines.filter(
+      (line) => !line.trim() || !isStandalonePageNumber(line)
+    );
+    const pageParagraphs = rejoinWrappedLines(contentLines, { cleanPunctuation });
 
     for (const para of pageParagraphs) {
       const metrics = computeEthiopicMetrics(para);

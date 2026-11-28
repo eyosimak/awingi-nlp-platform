@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  cleanGeezPunctuation,
   cleanPages,
   computeEthiopicMetrics,
   isEthiopicChar,
@@ -169,4 +170,60 @@ test("deduplicator flags in-PDF and DB duplicates and builds valid IngestionBatc
   assert.equal(batch.batch_id, "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
   assert.equal(batch.sentences[0].orthography_standard, "geez_official");
   assert.equal(batch.sentences[0].language, "awn");
+});
+
+test("reconstructPageLines inserts blank-line breaks on large vertical paragraph gaps", () => {
+  const items = [
+    { str: "አዊ አገውኺ ቁትርስ", transform: [12, 0, 0, 12, 50, 740], width: 120, height: 12 },
+    { str: "ብስታ አንትርስ።", transform: [12, 0, 0, 12, 50, 722], width: 90, height: 12 }, // dy = 18
+    { str: "ድንኽዋ ክዳ አገውኺ", transform: [12, 0, 0, 12, 50, 704], width: 110, height: 12 }, // dy = 18
+    // Paragraph gap dy = 40 (> 1.55 * 18)
+    { str: "ጝና ቕርፅ ፅንስ", transform: [12, 0, 0, 12, 50, 664], width: 100, height: 12 },
+  ];
+
+  const lines = reconstructPageLines(items);
+  assert.deepEqual(lines, [
+    "አዊ አገውኺ ቁትርስ",
+    "ብስታ አንትርስ።",
+    "ድንኽዋ ክዳ አገውኺ",
+    "",
+    "ጝና ቕርፅ ፅንስ",
+  ]);
+});
+
+test("cleanGeezPunctuation removes textbook noise, list prefixes, and legacy colons", () => {
+  assert.equal(
+    cleanGeezPunctuation("490, ኬቴምዳ እምፕሉላ አቒ እላኪ።።"),
+    "ኬቴምዳ እምፕሉላ አቒ እላኪ።"
+  );
+  assert.equal(
+    cleanGeezPunctuation("1. \uF0D8 አዊ፡አገውኺ፡ቁትርስ፡፡"),
+    "አዊ አገውኺ ቁትርስ።"
+  );
+  assert.equal(
+    cleanGeezPunctuation("2) _____ ድንኽዋ (3) ክዳ አገውኺ....።"),
+    "ድንኽዋ ክዳ አገውኺ።"
+  );
+  assert.equal(
+    cleanGeezPunctuation("አንባጘ * ጝና | ብስታ::"),
+    "አንባጘ ጝና ብስታ።"
+  );
+});
+
+test("segmentParagraphs splits oversized clause chains and drops unpunctuated run-on dumps", () => {
+  const longClauseChain =
+    "አዊ አገውኺ ቁትርስ ጝና ቕርፅ ፅንስ ብስታ አንትርስ፤ " +
+    "ድንኽዋ ክዳ አገውኺ ተገኜ እላፎ ቑሴይላኪ ላምባው ውፍቺ ፍቻላኪ።";
+
+  const unpunctuatedDump = Array(70).fill("አዊ").join(" ");
+
+  const { sentences, filteredOverlongCount } = segmentParagraphs(
+    [longClauseChain, unpunctuatedDump],
+    { minWords: 3, maxWords: 12 }
+  );
+
+  assert.equal(sentences.length, 2);
+  assert.equal(sentences[0].normalizedText, "አዊ አገውኺ ቁትርስ ጝና ቕርፅ ፅንስ ብስታ አንትርስ");
+  assert.equal(sentences[1].normalizedText, "ድንኽዋ ክዳ አገውኺ ተገኜ እላፎ ቑሴይላኪ ላምባው ውፍቺ ፍቻላኪ።");
+  assert.equal(filteredOverlongCount, 1);
 });
