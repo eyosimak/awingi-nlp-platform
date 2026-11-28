@@ -38,14 +38,22 @@ try:
 except Exception:
     pass
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from urllib.parse import quote
+from fastapi import Depends, FastAPI, Request, status
+from fastapi.openapi.docs import (
+    get_redoc_html,
+    get_swagger_ui_html,
+    get_swagger_ui_oauth2_redirect_html,
+)
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 # These imports might fail on Vercel — catch them
 _import_error = None
 try:
     from fastapi.staticfiles import StaticFiles
     from src.platform.database import init_db
+    from src.platform.auth.dependencies import AuthRedirectException, require_authorized_page
     from src.platform.auth.routes import router as auth_router
     from src.platform.routes.dashboard import router as dashboard_router
     from src.platform.routes.ingest import router as ingest_router
@@ -91,12 +99,15 @@ h1 {{ color: #ef4444; }}
             )
         return _app
 
-    # Normal app creation
+    # Normal app creation (disable unauthenticated default /docs, /redoc, /openapi.json)
     _app = FastAPI(
         title="Awingi NLP Platform",
         description="Corpus curation, human-in-the-loop review, and dataset export platform for Awingi (Awngi) language data.",
         version="0.1.0",
         lifespan=_lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
     )
 
     # Ensure static directories exist if writable
@@ -117,8 +128,78 @@ h1 {{ color: #ef4444; }}
 
     @_app.get("/api/index", include_in_schema=False)
     async def api_index_redirect():
-        from fastapi.responses import RedirectResponse
         return RedirectResponse(url="/", status_code=303)
+
+    # Protected API Documentation & OpenAPI Schema (Reviewers & Admins only)
+    @_app.get("/openapi.json", include_in_schema=False)
+    async def protected_openapi(
+        user=Depends(require_authorized_page(["reviewer", "admin"], redirect_unauthenticated=False)),
+    ):
+        return JSONResponse(_app.openapi())
+
+    @_app.get("/docs", include_in_schema=False)
+    async def protected_swagger_ui(
+        user=Depends(require_authorized_page(["reviewer", "admin"])),
+    ):
+        return get_swagger_ui_html(
+            openapi_url="/openapi.json",
+            title="Awingi NLP Platform — API Docs",
+        )
+
+    @_app.get("/docs/oauth2-redirect", include_in_schema=False)
+    async def protected_swagger_oauth(
+        user=Depends(require_authorized_page(["reviewer", "admin"])),
+    ):
+        return get_swagger_ui_oauth2_redirect_html()
+
+    @_app.get("/redoc", include_in_schema=False)
+    async def protected_redoc(
+        user=Depends(require_authorized_page(["reviewer", "admin"])),
+    ):
+        return get_redoc_html(
+            openapi_url="/openapi.json",
+            title="Awingi NLP Platform — ReDoc",
+        )
+
+    @_app.exception_handler(AuthRedirectException)
+    async def auth_redirect_handler(request: Request, exc: AuthRedirectException):
+        encoded_next = quote(exc.next_url, safe="")
+        return RedirectResponse(
+            url=f"/auth/login?next={encoded_next}&reason=auth_required",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    @_app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+        accept = request.headers.get("accept", "")
+        if exc.status_code == status.HTTP_403_FORBIDDEN and "text/html" in accept:
+            return HTMLResponse(
+                content=f"""<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Access Restricted — Awingi NLP</title>
+<style>
+body {{ font-family: Inter, system-ui, sans-serif; background: #f8fafc; color: #0f172a; padding: 3rem 1rem; margin: 0; }}
+.card {{ max-width: 480px; margin: 2rem auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 2rem; text-align: center; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05); }}
+h1 {{ font-size: 1.25rem; margin: 0 0 0.5rem; color: #b91c1c; }}
+p {{ font-size: 0.875rem; color: #475569; margin: 0 0 1.5rem; }}
+.actions {{ display: flex; justify-content: center; gap: 0.75rem; }}
+a {{ font-size: 0.8rem; font-weight: 600; padding: 0.55rem 1rem; border-radius: 8px; text-decoration: none; }}
+.btn-primary {{ background: #059669; color: #fff; }}
+.btn-secondary {{ background: #f1f5f9; color: #334155; }}
+</style></head>
+<body>
+<div class="card">
+    <h1>Authorization Required</h1>
+    <p>{exc.detail}</p>
+    <div class="actions">
+        <a href="/" class="btn-secondary">Back to Dashboard</a>
+        <a href="/auth/logout" class="btn-primary">Switch Account</a>
+    </div>
+</div>
+</body></html>""",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
     @_app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception):

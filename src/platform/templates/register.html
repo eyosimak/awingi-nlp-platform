@@ -3,7 +3,7 @@
 {% block title %}Register Reviewer Account — Awingi NLP Platform{% endblock %}
 
 {% block content %}
-<div class="max-w-md mx-auto my-12 bg-white rounded-2xl p-8 border border-slate-200 shadow-md">
+<div class="max-w-md mx-auto my-12 bg-white rounded-2xl p-8 border border-slate-200 shadow-md" x-data="{ showPass: false, password: '', confirmPassword: '' }">
     <div class="text-center mb-6">
         <div class="w-12 h-12 rounded-xl bg-brand-600 text-white font-bold text-2xl flex items-center justify-center mx-auto mb-3 shadow-xs">
             A
@@ -12,40 +12,82 @@
         <p class="text-xs text-slate-500 mt-1">Join the Awingi language curation team</p>
     </div>
 
+    {% if reason == 'auth_required' and not error %}
+        <div class="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+            <span class="font-semibold">Account required:</span> Create a reviewer account or sign in to access Review Corpus, Export Dataset, and API Docs.
+        </div>
+    {% endif %}
+
     {% if error %}
-        <div class="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+        <div class="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
             {{ error }}
         </div>
     {% endif %}
 
     <form method="POST" action="/auth/register" class="space-y-4">
+        <input type="hidden" name="next" value="{{ next or '/' }}">
+
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
-            <input type="text" name="username" required autofocus placeholder="e.g. tesfaye_awi"
+            <input type="text" name="username" value="{{ username_value or '' }}" required autofocus
+                   minlength="3" maxlength="50" pattern="[A-Za-z0-9_.\-]{3,50}"
+                   autocomplete="username" placeholder="e.g. tesfaye_awi"
                    class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 py-2.5 px-3 bg-slate-50">
+            <p class="text-[11px] text-slate-400 mt-1">3–50 characters: letters, numbers, dots, underscores, or hyphens.</p>
         </div>
 
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
-            <input type="email" name="email" required placeholder="name@injibara.edu.et"
+            <input type="email" name="email" value="{{ email_value or '' }}" required
+                   autocomplete="email" placeholder="name@injibara.edu.et"
                    class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 py-2.5 px-3 bg-slate-50">
         </div>
 
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-            <input type="password" name="password" required placeholder="Minimum 6 characters" minlength="6"
-                   class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 py-2.5 px-3 bg-slate-50">
+            <div class="relative">
+                <input :type="showPass ? 'text' : 'password'" name="password" x-model="password" required
+                       minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters"
+                       class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 py-2.5 pl-3 pr-10 bg-slate-50">
+                <button type="button" @click="showPass = !showPass"
+                        aria-label="Toggle password visibility"
+                        class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600">
+                    <svg x-show="!showPass" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                    </svg>
+                    <svg x-show="showPass" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>
+                    </svg>
+                </button>
+            </div>
         </div>
 
-        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-xs transition-colors">
-            Create Account & Enter Platform
+        <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm Password</label>
+            <input :type="showPass ? 'text' : 'password'" name="confirm_password" x-model="confirmPassword" required
+                   minlength="6" autocomplete="new-password" placeholder="Re-enter your password"
+                   class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 py-2.5 px-3 bg-slate-50">
+            <p x-show="confirmPassword && password !== confirmPassword" x-cloak class="text-[11px] text-rose-600 mt-1 font-medium">
+                Passwords do not match yet.
+            </p>
+        </div>
+
+        <button type="submit"
+                :disabled="confirmPassword && password !== confirmPassword"
+                :class="(confirmPassword && password !== confirmPassword) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-brand-700'"
+                class="w-full py-2.5 px-4 rounded-xl bg-brand-600 text-white font-semibold text-xs shadow-xs transition-colors">
+            Create Account &amp; Enter Platform
         </button>
     </form>
 
     <div class="mt-6 pt-6 border-t border-slate-100 text-center">
         <p class="text-xs text-slate-500">
             Already have an account?
-            <a href="/auth/login" class="font-semibold text-brand-600 hover:text-brand-800">Sign in here</a>
+            <a href="/auth/login?next={{ (next or '/')|urlencode }}{% if reason %}&reason={{ reason|urlencode }}{% endif %}"
+               class="font-semibold text-brand-600 hover:text-brand-800">
+                Sign in here
+            </a>
         </p>
     </div>
 </div>

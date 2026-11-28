@@ -82,7 +82,7 @@
                     <a href="/export" class="px-3 py-2 rounded-md text-sm font-medium {% if '/export' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
                         Export Dataset
                     </a>
-                    <a href="/docs" target="_blank" class="px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100">
+                    <a href="/docs" class="px-3 py-2 rounded-md text-sm font-medium {% if '/docs' in request.url.path or '/redoc' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
                         API Docs
                     </a>
                 </nav>
@@ -153,8 +153,8 @@
                 <a href="/export" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/export' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
                     Export Dataset
                 </a>
-                <a href="/docs" target="_blank" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100 transition-colors">
-                    API Docs &nearr;
+                <a href="/docs" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100 transition-colors">
+                    API Docs
                 </a>
             </div>
         </nav>
@@ -210,9 +210,9 @@
                     <span>Export Dataset</span>
                     <span class="text-xs text-slate-400">Train / Val / Test Splits</span>
                 </a>
-                <a href="/docs" target="_blank" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100">
+                <a href="/docs" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100">
                     <span>API Docs</span>
-                    <span class="text-xs text-slate-400">OpenAPI Specification &nearr;</span>
+                    <span class="text-xs text-slate-400">OpenAPI Specification</span>
                 </a>
             </div>
         </div>

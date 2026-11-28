@@ -7,8 +7,9 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.orm import Session
 from src.platform.app import app
+from src.platform.auth.security import create_access_token, get_password_hash
 from src.platform.database import SessionLocal
-from src.platform.models import Document, Sentence
+from src.platform.models import Document, Sentence, User
 
 
 @pytest.fixture
@@ -25,6 +26,23 @@ async def client():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
+
+
+@pytest.fixture
+def reviewer_headers(db: Session) -> dict:
+    uname = f"rev_{uuid.uuid4().hex[:8]}"
+    user = User(
+        id=str(uuid.uuid4()),
+        username=uname,
+        email=f"{uname}@injibara.edu.et",
+        password_hash=get_password_hash("secret123"),
+        role="reviewer",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    token = create_access_token({"sub": user.username, "role": user.role})
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
@@ -55,21 +73,42 @@ def sample_sentence(db: Session) -> Sentence:
 
 
 @pytest.mark.asyncio
-async def test_review_page_renders_html(client: AsyncClient, sample_sentence: Sentence):
-    """Ensure the review dashboard HTML page renders with status 200."""
-    response = await client.get("/review?status=pending")
+async def test_review_redirects_when_unauthenticated(client: AsyncClient, sample_sentence: Sentence):
+    """Unauthenticated users hitting /review must be redirected to /auth/login."""
+    r_get = await client.get("/review?status=pending", follow_redirects=False)
+    assert r_get.status_code == 303
+    assert "/auth/login" in r_get.headers.get("location", "")
+
+    r_post = await client.post(
+        f"/review/{sample_sentence.id}/approve",
+        data={"return_url": "/review"},
+        follow_redirects=False,
+    )
+    assert r_post.status_code == 303
+    assert "/auth/login" in r_post.headers.get("location", "")
+
+
+@pytest.mark.asyncio
+async def test_review_page_renders_html(
+    client: AsyncClient, sample_sentence: Sentence, reviewer_headers: dict
+):
+    """Ensure the review dashboard HTML page renders for authorized reviewers."""
+    response = await client.get("/review?status=pending", headers=reviewer_headers)
     assert response.status_code == 200
     assert "Awingi Corpus Review" in response.text
     assert sample_sentence.normalized_text in response.text
 
 
 @pytest.mark.asyncio
-async def test_approve_sentence(client: AsyncClient, sample_sentence: Sentence, db: Session):
+async def test_approve_sentence(
+    client: AsyncClient, sample_sentence: Sentence, db: Session, reviewer_headers: dict
+):
     """Verify that approving a sentence updates its status in the database."""
     sent_id = sample_sentence.id
     response = await client.post(
         f"/review/{sent_id}/approve",
         data={"return_url": "/review"},
+        headers=reviewer_headers,
         follow_redirects=False,
     )
     assert response.status_code == 303
@@ -81,13 +120,16 @@ async def test_approve_sentence(client: AsyncClient, sample_sentence: Sentence, 
 
 
 @pytest.mark.asyncio
-async def test_flag_sentence_with_note(client: AsyncClient, sample_sentence: Sentence, db: Session):
+async def test_flag_sentence_with_note(
+    client: AsyncClient, sample_sentence: Sentence, db: Session, reviewer_headers: dict
+):
     """Verify that flagging a sentence persists reviewer notes and flagged status."""
     sent_id = sample_sentence.id
     note_text = "Suspected orthographic inconsistency in barred-i."
     response = await client.post(
         f"/review/{sent_id}/flag",
         data={"note": note_text, "return_url": "/review"},
+        headers=reviewer_headers,
         follow_redirects=False,
     )
     assert response.status_code == 303
@@ -99,13 +141,16 @@ async def test_flag_sentence_with_note(client: AsyncClient, sample_sentence: Sen
 
 
 @pytest.mark.asyncio
-async def test_edit_sentence_and_approve(client: AsyncClient, sample_sentence: Sentence, db: Session):
+async def test_edit_sentence_and_approve(
+    client: AsyncClient, sample_sentence: Sentence, db: Session, reviewer_headers: dict
+):
     """Verify that editing normalized text recalculates counts and approves sentence."""
     sent_id = sample_sentence.id
     corrected = "Awi agawxi qutɨrsɨ kɨda."
     response = await client.post(
         f"/review/{sent_id}/edit",
         data={"normalized_text": corrected, "return_url": "/review"},
+        headers=reviewer_headers,
         follow_redirects=False,
     )
     assert response.status_code == 303
@@ -119,7 +164,9 @@ async def test_edit_sentence_and_approve(client: AsyncClient, sample_sentence: S
 
 
 @pytest.mark.asyncio
-async def test_batch_approve_sentences(client: AsyncClient, sample_sentence: Sentence, db: Session):
+async def test_batch_approve_sentences(
+    client: AsyncClient, sample_sentence: Sentence, db: Session, reviewer_headers: dict
+):
     """Verify that batch approval updates multiple sentences at once."""
     sent2 = Sentence(
         id=str(uuid.uuid4()),
@@ -138,6 +185,7 @@ async def test_batch_approve_sentences(client: AsyncClient, sample_sentence: Sen
     response = await client.post(
         "/review/batch-approve",
         data={"sentence_ids": id_list, "return_url": "/review"},
+        headers=reviewer_headers,
         follow_redirects=False,
     )
     assert response.status_code == 303
@@ -147,4 +195,3 @@ async def test_batch_approve_sentences(client: AsyncClient, sample_sentence: Sen
     updated2 = db.query(Sentence).filter(Sentence.id == sent2.id).first()
     assert updated1.status == "approved"
     assert updated2.status == "approved"
-

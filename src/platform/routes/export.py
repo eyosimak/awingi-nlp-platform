@@ -12,9 +12,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from src.platform.database import get_db
-from src.platform.models import Sentence
+from src.platform.models import Sentence, User
 from src.platform.templates import templates
-from src.platform.auth.dependencies import get_current_user_optional
+from src.platform.auth.dependencies import require_authorized_page
 
 router = APIRouter(tags=["export"])
 
@@ -23,7 +23,7 @@ router = APIRouter(tags=["export"])
 async def export_page(
     request: Request,
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """
     Renders export configuration interface showing corpus availability and split settings.
@@ -64,6 +64,7 @@ async def export_corpus(
     seed: int = Query(default=42),
     persist_splits: bool = Query(default=True),
     db: Session = Depends(get_db),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"], redirect_unauthenticated=False)),
 ):
     """
     Export dataset as JSONL with deterministic train/val/test splits.

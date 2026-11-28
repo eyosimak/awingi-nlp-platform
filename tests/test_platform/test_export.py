@@ -8,8 +8,9 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.orm import Session
 from src.platform.app import app
+from src.platform.auth.security import create_access_token, get_password_hash
 from src.platform.database import SessionLocal
-from src.platform.models import Document, Sentence
+from src.platform.models import Document, Sentence, User
 
 
 @pytest.fixture
@@ -28,24 +29,57 @@ async def client():
         yield ac
 
 
+@pytest.fixture
+def reviewer_headers(db: Session) -> dict:
+    uname = f"exp_rev_{uuid.uuid4().hex[:8]}"
+    user = User(
+        id=str(uuid.uuid4()),
+        username=uname,
+        email=f"{uname}@injibara.edu.et",
+        password_hash=get_password_hash("secret123"),
+        role="reviewer",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    token = create_access_token({"sub": user.username, "role": user.role})
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest.mark.asyncio
-async def test_export_page_renders(client: AsyncClient):
-    """Ensure the export configuration page renders HTML successfully."""
-    response = await client.get("/export")
+async def test_export_requires_authentication(client: AsyncClient):
+    """Unauthenticated users hitting /export redirect to login; /api/export requires auth."""
+    page_resp = await client.get("/export", follow_redirects=False)
+    assert page_resp.status_code == 303
+    assert "/auth/login" in page_resp.headers.get("location", "")
+
+    api_resp = await client.get("/api/export?status=all", follow_redirects=False)
+    assert api_resp.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_export_page_renders(client: AsyncClient, reviewer_headers: dict):
+    """Ensure the export configuration page renders HTML for authorized users."""
+    response = await client.get("/export", headers=reviewer_headers)
     assert response.status_code == 200
     assert "Dataset Partitioning" in response.text
 
 
 @pytest.mark.asyncio
-async def test_export_empty_corpus(client: AsyncClient):
+async def test_export_empty_corpus(client: AsyncClient, reviewer_headers: dict):
     """Test export when database has no sentences matching filter."""
-    response = await client.get("/api/export?status=all&domain=nonexistent_domain")
+    response = await client.get(
+        "/api/export?status=all&domain=nonexistent_domain",
+        headers=reviewer_headers,
+    )
     assert response.status_code == 200
     assert response.headers.get("X-Total-Count") == "0"
 
 
 @pytest.mark.asyncio
-async def test_export_deterministic_splits_and_jsonl(client: AsyncClient, db: Session):
+async def test_export_deterministic_splits_and_jsonl(
+    client: AsyncClient, db: Session, reviewer_headers: dict
+):
     """Verify deterministic dataset partitioning (train/val/test) into valid JSONL."""
     doc = Document(
         id=str(uuid.uuid4()),
@@ -55,7 +89,6 @@ async def test_export_deterministic_splits_and_jsonl(client: AsyncClient, db: Se
     db.add(doc)
 
     test_domain = f"export_{uuid.uuid4().hex[:8]}"
-    # Insert 10 approved sentences
     prefix = uuid.uuid4().hex[:8]
     for i in range(10):
         sent = Sentence(
@@ -72,16 +105,15 @@ async def test_export_deterministic_splits_and_jsonl(client: AsyncClient, db: Se
         db.add(sent)
     db.commit()
 
-    # Request export with 80% train, 10% val, 10% test
     response = await client.get(
-        f"/api/export?status=approved&domain={test_domain}&train_ratio=0.8&val_ratio=0.1&seed=42"
+        f"/api/export?status=approved&domain={test_domain}&train_ratio=0.8&val_ratio=0.1&seed=42",
+        headers=reviewer_headers,
     )
     assert response.status_code == 200
     assert response.headers.get("X-Train-Count") == "8"
     assert response.headers.get("X-Val-Count") == "1"
     assert response.headers.get("X-Test-Count") == "1"
 
-    # Parse and validate JSONL records
     lines = [line.strip() for line in response.text.split("\n") if line.strip()]
     assert len(lines) == 10
 
@@ -99,7 +131,10 @@ async def test_export_deterministic_splits_and_jsonl(client: AsyncClient, db: Se
 
 
 @pytest.mark.asyncio
-async def test_export_invalid_ratio_rejected(client: AsyncClient):
+async def test_export_invalid_ratio_rejected(client: AsyncClient, reviewer_headers: dict):
     """Ensure invalid split ratios exceeding 1.0 are rejected with 400 Bad Request."""
-    response = await client.get("/api/export?train_ratio=0.8&val_ratio=0.3")
+    response = await client.get(
+        "/api/export?train_ratio=0.8&val_ratio=0.3",
+        headers=reviewer_headers,
+    )
     assert response.status_code == 400

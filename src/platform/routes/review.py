@@ -11,9 +11,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from src.platform.database import get_db
-from src.platform.models import Document, Sentence
+from src.platform.models import Document, Sentence, User
 from src.platform.templates import templates
-from src.platform.auth.dependencies import get_current_user_optional
+from src.platform.auth.dependencies import require_authorized_page, safe_next_url
 
 router = APIRouter(tags=["review"])
 
@@ -27,7 +27,7 @@ async def review_page(
     domain: str = Query(default="all"),
     q: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """
     Paginated reviewer dashboard showing sentences filtered by validation status and domain.
@@ -94,16 +94,16 @@ async def approve_sentence(
     sentence_id: str,
     return_url: str = Form(default="/review"),
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """Approve a sentence for inclusion in the final training dataset."""
     sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
     if sentence:
         sentence.status = "approved"
-        sentence.reviewed_by = user.id if user else None
+        sentence.reviewed_by = user.id
         sentence.reviewed_at = datetime.utcnow()
         db.commit()
-    return RedirectResponse(url=return_url, status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/review/{sentence_id}/flag")
@@ -112,17 +112,17 @@ async def flag_sentence(
     note: str = Form(default=""),
     return_url: str = Form(default="/review"),
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """Flag a sentence for linguistic anomalies, OCR noise, or orthographic defects."""
     sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
     if sentence:
         sentence.status = "flagged"
         sentence.reviewer_note = note.strip()
-        sentence.reviewed_by = user.id if user else None
+        sentence.reviewed_by = user.id
         sentence.reviewed_at = datetime.utcnow()
         db.commit()
-    return RedirectResponse(url=return_url, status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/review/{sentence_id}/edit")
@@ -131,7 +131,7 @@ async def edit_sentence(
     normalized_text: str = Form(...),
     return_url: str = Form(default="/review"),
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """
     Allow a reviewer to manually correct orthographic errors in normalized text.
@@ -144,10 +144,10 @@ async def edit_sentence(
         sentence.char_count = len(clean_text)
         sentence.word_count = len(clean_text.split())
         sentence.status = "approved"
-        sentence.reviewed_by = user.id if user else None
+        sentence.reviewed_by = user.id
         sentence.reviewed_at = datetime.utcnow()
         db.commit()
-    return RedirectResponse(url=return_url, status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/review/{sentence_id}/reject")
@@ -155,16 +155,16 @@ async def reject_sentence(
     sentence_id: str,
     return_url: str = Form(default="/review"),
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """Mark a sentence as rejected (excluded from training)."""
     sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
     if sentence:
         sentence.status = "rejected"
-        sentence.reviewed_by = user.id if user else None
+        sentence.reviewed_by = user.id
         sentence.reviewed_at = datetime.utcnow()
         db.commit()
-    return RedirectResponse(url=return_url, status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/review/batch-approve")
@@ -172,7 +172,7 @@ async def batch_approve(
     sentence_ids: str = Form(default=""),
     return_url: str = Form(default="/review"),
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """
     Batch approve multiple sentences simultaneously.
@@ -184,10 +184,10 @@ async def batch_approve(
             db.query(Sentence).filter(Sentence.id.in_(ids)).update(
                 {
                     Sentence.status: "approved",
-                    Sentence.reviewed_by: user.id if user else None,
+                    Sentence.reviewed_by: user.id,
                     Sentence.reviewed_at: datetime.utcnow(),
                 },
                 synchronize_session=False,
             )
             db.commit()
-    return RedirectResponse(url=return_url, status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
