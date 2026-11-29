@@ -5,6 +5,16 @@
 {% block content %}
 <div class="space-y-8">
 
+    {% if user and user.role == 'contributor' %}
+    <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <span class="font-bold">Contributor Account Active:</span>
+            You can upload corpus texts via <a href="/ingest" class="underline font-semibold">Add Data</a> and draft fact sheets in <a href="/agronomy" class="underline font-semibold">Agronomy QA</a>. An Administrator will promote your account to <strong>Reviewer</strong> to unlock corpus review, QA verification, and dataset exports.
+        </div>
+        <span class="shrink-0 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold text-[11px] uppercase tracking-wider">Pending Reviewer Promotion</span>
+    </div>
+    {% endif %}
+
     <!-- Header Banner -->
     <div class="bg-gradient-to-r from-brand-800 to-brand-600 rounded-2xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
         <div class="relative z-10 max-w-3xl">
@@ -27,6 +37,9 @@
                 </a>
                 <a href="/export" class="inline-flex items-center px-4 py-2 rounded-lg bg-emerald-700/40 hover:bg-emerald-700/60 text-white text-sm font-semibold border border-emerald-400/20 transition-all">
                     Export Splits
+                </a>
+                <a href="/agronomy" class="inline-flex items-center px-4 py-2 rounded-lg bg-emerald-900/40 hover:bg-emerald-900/60 text-emerald-100 text-sm font-semibold border border-emerald-400/20 transition-all">
+                    Agronomy QA Hub
                 </a>
             </div>
         </div>

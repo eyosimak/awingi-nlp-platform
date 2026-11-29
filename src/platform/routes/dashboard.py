@@ -34,19 +34,18 @@ async def dashboard(
             init_db()
             total_docs = db.query(Document).count()
 
-        total_sents = db.query(Sentence).filter(Sentence.is_duplicate == False).count()
-        approved_sents = db.query(Sentence).filter(
-            Sentence.is_duplicate == False, Sentence.status == "approved"
-        ).count()
-        pending_sents = db.query(Sentence).filter(
-            Sentence.is_duplicate == False, Sentence.status == "pending"
-        ).count()
-        flagged_sents = db.query(Sentence).filter(
-            Sentence.is_duplicate == False, Sentence.status == "flagged"
-        ).count()
-        rejected_sents = db.query(Sentence).filter(
-            Sentence.is_duplicate == False, Sentence.status == "rejected"
-        ).count()
+        status_rows = (
+            db.query(Sentence.status, func.count(Sentence.id))
+            .filter(Sentence.is_duplicate == False)
+            .group_by(Sentence.status)
+            .all()
+        )
+        status_map = {st: cnt for st, cnt in status_rows}
+        approved_sents = status_map.get("approved", 0)
+        pending_sents = status_map.get("pending", 0)
+        flagged_sents = status_map.get("flagged", 0)
+        rejected_sents = status_map.get("rejected", 0)
+        total_sents = sum(status_map.values())
         duplicate_sents = db.query(Sentence).filter(Sentence.is_duplicate == True).count()
 
         total_words = (
