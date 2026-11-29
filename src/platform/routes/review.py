@@ -25,12 +25,14 @@ async def review_page(
     per_page: int = Query(default=50, ge=10, le=200),
     status_filter: str = Query(default="pending", alias="status"),
     domain: str = Query(default="all"),
+    document_id: str = Query(default="all"),
+    batch_id: str = Query(default=""),
     q: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """
-    Paginated reviewer dashboard showing sentences filtered by validation status and domain.
+    Paginated reviewer dashboard showing sentences filtered by status, domain, source document, or batch.
     """
     query = db.query(Sentence).filter(Sentence.is_duplicate == False)
 
@@ -39,6 +41,19 @@ async def review_page(
 
     if domain != "all":
         query = query.filter(Sentence.domain == domain)
+
+    if document_id and document_id != "all":
+        query = query.filter(Sentence.document_id == document_id)
+
+    clean_batch_id = batch_id.strip() if batch_id else ""
+    if clean_batch_id:
+        batch_doc_ids = [
+            row[0] for row in db.query(Document.id).filter(Document.batch_id == clean_batch_id).all()
+        ]
+        if batch_doc_ids:
+            query = query.filter(Sentence.document_id.in_(batch_doc_ids))
+        else:
+            query = query.filter(Sentence.document_id == "__no_matching_batch__")
 
     if q and q.strip():
         search_term = f"%{q.strip()}%"
@@ -51,16 +66,29 @@ async def review_page(
     offset = (page - 1) * per_page
     sentences = query.order_by(Sentence.created_at.desc()).offset(offset).limit(per_page).all()
 
-    # Calculate status counts for quick-filter tabs
-    counts = {
-        "all": db.query(Sentence).filter(Sentence.is_duplicate == False).count(),
-        "pending": db.query(Sentence).filter(Sentence.is_duplicate == False, Sentence.status == "pending").count(),
-        "approved": db.query(Sentence).filter(Sentence.is_duplicate == False, Sentence.status == "approved").count(),
-        "flagged": db.query(Sentence).filter(Sentence.is_duplicate == False, Sentence.status == "flagged").count(),
-        "rejected": db.query(Sentence).filter(Sentence.is_duplicate == False, Sentence.status == "rejected").count(),
-    }
+    # Single grouped aggregation query for status tab counts (respecting document/batch filters when set)
+    count_query = db.query(Sentence.status, func.count(Sentence.id)).filter(
+        Sentence.is_duplicate == False
+    )
+    if document_id and document_id != "all":
+        count_query = count_query.filter(Sentence.document_id == document_id)
+    if clean_batch_id:
+        batch_doc_ids = [
+            row[0] for row in db.query(Document.id).filter(Document.batch_id == clean_batch_id).all()
+        ]
+        if batch_doc_ids:
+            count_query = count_query.filter(Sentence.document_id.in_(batch_doc_ids))
+        else:
+            count_query = count_query.filter(Sentence.document_id == "__no_matching_batch__")
 
-    # Available domains for dropdown filter
+    status_rows = count_query.group_by(Sentence.status).all()
+    counts = {"all": 0, "pending": 0, "approved": 0, "flagged": 0, "rejected": 0}
+    for st_name, cnt in status_rows:
+        counts["all"] += cnt
+        if st_name in counts:
+            counts[st_name] = cnt
+
+    # Available domains & documents for dropdown filters
     domains = [
         row[0]
         for row in db.query(Sentence.domain)
@@ -69,6 +97,7 @@ async def review_page(
         .all()
         if row[0]
     ]
+    documents_list = db.query(Document).order_by(Document.created_at.desc()).all()
 
     return templates.TemplateResponse(
         request=request,
@@ -81,7 +110,10 @@ async def review_page(
             "total_pages": total_pages,
             "status_filter": status_filter,
             "domain_filter": domain,
+            "document_filter": document_id,
+            "batch_filter": clean_batch_id,
             "domains": sorted(domains),
+            "documents_list": documents_list,
             "search_query": q or "",
             "counts": counts,
             "user": user,
