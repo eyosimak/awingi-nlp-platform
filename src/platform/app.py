@@ -61,6 +61,7 @@ try:
     from src.platform.routes.review import router as review_router
     from src.platform.routes.export import router as export_router
     from src.platform.routes.documents import router as documents_router
+    from src.platform.routes.agronomy import router as agronomy_router
     from src.platform.routes.story import router as story_router
     from src.platform.templates import templates  # noqa: F401
 except Exception:
@@ -235,6 +236,7 @@ a {{ font-size: 0.8rem; font-weight: 600; padding: 0.55rem 1rem; border-radius: 
     _app.include_router(admin_router)
     _app.include_router(dashboard_router)
     _app.include_router(documents_router)
+    _app.include_router(agronomy_router)
     _app.include_router(ingest_router)
     _app.include_router(review_router)
     _app.include_router(export_router)

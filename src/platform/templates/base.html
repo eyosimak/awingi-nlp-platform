@@ -76,6 +76,9 @@
                     <a href="/ingest" class="px-3 py-2 rounded-md text-sm font-medium {% if '/ingest' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
                         Add Data
                     </a>
+                    <a href="/agronomy" class="px-3 py-2 rounded-md text-sm font-medium {% if '/agronomy' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                        Agronomy QA
+                    </a>
                     <a href="/review" class="px-3 py-2 rounded-md text-sm font-medium {% if '/review' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
                         Review Corpus
                     </a>
@@ -152,6 +155,9 @@
                 <a href="/ingest" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/ingest' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
                     Add Data
                 </a>
+                <a href="/agronomy" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/agronomy' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
+                    Agronomy QA
+                </a>
                 <a href="/review" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/review' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
                     Review Corpus
                 </a>
@@ -206,6 +212,10 @@
                 <a href="/ingest" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/ingest' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
                     <span>Add Data</span>
                     <span class="text-xs text-slate-400">Ingest Sentences &amp; JSON</span>
+                </a>
+                <a href="/agronomy" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/agronomy' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                    <span>Agronomy QA</span>
+                    <span class="text-xs text-slate-400">Fact Sheets &amp; RAG</span>
                 </a>
                 <a href="/review" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/review' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
                     <span>Review Corpus</span>

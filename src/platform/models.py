@@ -85,3 +85,31 @@ class Sentence(Base):
 
     document = relationship("Document", back_populates="sentences")
     reviewer = relationship("User", back_populates="reviewed_sentences", foreign_keys=[reviewed_by])
+
+
+class AgronomicEntry(Base):
+    """
+    Verified agricultural extension Q&A / fact-sheet records in Awingi (Ge'ez script)
+    for downstream RAG indexing (FAISS) across Awi Zone agronomic domains.
+    """
+    __tablename__ = "agronomic_entries"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    crop_topic = Column(String(60), default="other_agronomy", nullable=False, index=True)
+    question_geez = Column(Text, nullable=False)
+    answer_geez = Column(Text, nullable=False)
+    fact_summary_en = Column(Text, nullable=True)
+    source_document_id = Column(
+        String(36), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    source_reference = Column(String(300), nullable=True)
+
+    verification_status = Column(String(30), default="unverified", nullable=False, index=True)
+    verified_by = Column(String(36), ForeignKey("users.id"), nullable=True)
+    verified_at = Column(DateTime, nullable=True)
+    created_by = Column(String(36), ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    source_document = relationship("Document", foreign_keys=[source_document_id])
+    verifier = relationship("User", foreign_keys=[verified_by])
+    creator = relationship("User", foreign_keys=[created_by])

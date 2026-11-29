@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}Agronomic QA &amp; Fact Sheets — Awingi NLP{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header -->
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
+        <div>
+            <span class="text-[11px] font-mono uppercase tracking-wider font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Awi Zone Agricultural Advisory &bull; RAG Corpus</span>
+            <h1 class="text-xl font-bold text-slate-900 mt-2">Agronomic Fact Sheets &amp; QA Tagging</h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Curate and verify Ge'ez Awingi agricultural question-answer pairs with source attribution for downstream FAISS indexing.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                {{ counts.expert_verified }} Expert Verified
+            </span>
+            <span class="text-xs px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                {{ counts.unverified }} Unverified
+            </span>
+            {% if user and user.role in ['reviewer', 'admin'] %}
+                <a href="/api/export/agronomy?status=expert_verified&topic={{ topic_filter|urlencode }}"
+                   class="text-xs px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-xs transition-colors">
+                    Export Verified RAG JSONL
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if message %}
+        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">{{ message }}</div>
+    {% endif %}
+    {% if error %}
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">{{ error }}</div>
+    {% endif %}
+
+    <!-- Main 2-column Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Left: Create Fact Sheet / QA Form -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-4 h-fit">
+            <h2 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Add Agronomic Q&amp;A Pair</h2>
+
+            {% if user %}
+                <form method="POST" action="/agronomy" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Crop / Extension Topic</label>
+                        <select name="crop_topic" class="w-full text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3">
+                            {% for key, label in topic_map.items() %}
+                                <option value="{{ key }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Question (Awingi Ge'ez Script)</label>
+                        <textarea name="question_geez" rows="2" required placeholder="e.g. ድንች ምች እንዴት ይከላከላል?"
+                                  class="w-full text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3 awingi-text"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Verified Fact / Advisory Answer (Awingi Ge'ez)</label>
+                        <textarea name="answer_geez" rows="4" required placeholder="Enter concise agronomic extension guidance in Ge'ez..."
+                                  class="w-full text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3 awingi-text"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">English Reference Summary (Optional)</label>
+                        <input type="text" name="fact_summary_en" placeholder="e.g. Apply Ridomil Gold spray at early blight symptom onset"
+                               class="w-full text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Source Document Attribution</label>
+                        <select name="source_document_id" class="w-full text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3">
+                            <option value="">Manual Extension Bulletin / Unlinked</option>
+                            {% for doc_item in documents_list %}
+                                <option value="{{ doc_item.id }}">{{ (doc_item.title or doc_item.source_filename)|truncate(40) }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Page / Bulletin Citation (Optional)</label>
+                        <input type="text" name="source_reference" placeholder="e.g. Awi Zone Extension Guide p. 14"
+                               class="w-full text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3">
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-xs transition-colors">
+                        Save Agronomic QA Entry
+                    </button>
+                </form>
+            {% else %}
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-3">
+                    <p>Sign in with a Contributor, Reviewer, or Admin account to author agricultural fact sheets and tag agronomic QA pairs.</p>
+                    <div class="flex gap-2">
+                        <a href="/auth/login?next=/agronomy" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold">Sign In</a>
+                        <a href="/auth/register?next=/agronomy" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold">Register</a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Right: Filter & Entries Feed -->
+        <div class="lg:col-span-2 space-y-4">
+            <!-- Filters -->
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <form method="GET" action="/agronomy" class="flex flex-col sm:flex-row gap-3">
+                    <select name="topic" onchange="this.form.submit()" class="text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3">
+                        <option value="all" {% if topic_filter == 'all' %}selected{% endif %}>All Crop Topics</option>
+                        {% for key, label in topic_map.items() %}
+                            <option value="{{ key }}" {% if topic_filter == key %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="status" onchange="this.form.submit()" class="text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3">
+                        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Verification States ({{ counts.all }})</option>
+                        <option value="expert_verified" {% if status_filter == 'expert_verified' %}selected{% endif %}>Expert Verified ({{ counts.expert_verified }})</option>
+                        <option value="unverified" {% if status_filter == 'unverified' %}selected{% endif %}>Unverified ({{ counts.unverified }})</option>
+                        <option value="needs_revision" {% if status_filter == 'needs_revision' %}selected{% endif %}>Needs Revision ({{ counts.needs_revision }})</option>
+                    </select>
+                    <input type="text" name="q" value="{{ search_query }}" placeholder="Search Q&amp;A fact sheets..."
+                           class="flex-1 text-xs rounded-lg border-slate-300 bg-slate-50 py-2 px-3 awingi-text">
+                    <button type="submit" class="px-4 py-2 bg-slate-800 text-white text-xs font-semibold rounded-lg hover:bg-slate-900">Filter</button>
+                </form>
+            </div>
+
+            <!-- Entries List -->
+            <div class="space-y-3">
+                {% for entry in entries %}
+                    <div class="bg-white p-5 rounded-xl border {% if entry.verification_status == 'expert_verified' %}border-emerald-200{% elif entry.verification_status == 'needs_revision' %}border-rose-200{% else %}border-slate-200{% endif %} shadow-2xs space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800">
+                                    {{ topic_map.get(entry.crop_topic, entry.crop_topic) }}
+                                </span>
+                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full
+                                    {% if entry.verification_status == 'expert_verified' %}bg-emerald-100 text-emerald-800
+                                    {% elif entry.verification_status == 'needs_revision' %}bg-rose-100 text-rose-800
+                                    {% else %}bg-amber-100 text-amber-800{% endif %}">
+                                    {{ entry.verification_status|replace('_', ' ')|title }}
+                                </span>
+                            </div>
+                            <span class="text-[11px] text-slate-400">
+                                {% if entry.source_document %}Source: {{ entry.source_document.source_filename }}{% endif %}
+                                {% if entry.source_reference %} &bull; {{ entry.source_reference }}{% endif %}
+                            </span>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="text-sm font-bold text-slate-900 awingi-text">Q: {{ entry.question_geez }}</div>
+                            <div class="text-sm text-slate-700 awingi-text bg-slate-50 p-3 rounded-lg border border-slate-100">{{ entry.answer_geez }}</div>
+                            {% if entry.fact_summary_en %}
+                                <div class="text-xs text-slate-500 italic">Reference Summary: {{ entry.fact_summary_en }}</div>
+                            {% endif %}
+                        </div>
+
+                        {% if user and user.role in ['reviewer', 'admin'] %}
+                            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                                {% if entry.verification_status != 'expert_verified' %}
+                                    <form method="POST" action="/agronomy/{{ entry.id }}/verify">
+                                        <input type="hidden" name="verification_status" value="expert_verified">
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                                            Verify QA Entry
+                                        </button>
+                                    </form>
+                                {% endif %}
+                                {% if entry.verification_status != 'needs_revision' %}
+                                    <form method="POST" action="/agronomy/{{ entry.id }}/verify">
+                                        <input type="hidden" name="verification_status" value="needs_revision">
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">
+                                            Needs Revision
+                                        </button>
+                                    </form>
+                                {% endif %}
+                                {% if user.role == 'admin' %}
+                                    <form method="POST" action="/agronomy/{{ entry.id }}/delete" onsubmit="return confirm('Delete this agronomic QA entry?');">
+                                        <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-700 text-xs font-medium">
+                                            Delete
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="bg-white rounded-xl p-10 text-center border border-slate-200 text-xs text-slate-500">
+                        No agronomic fact sheets match the current filter.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
