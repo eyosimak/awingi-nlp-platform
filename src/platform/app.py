@@ -55,6 +55,7 @@ try:
     from src.platform.database import init_db
     from src.platform.auth.dependencies import AuthRedirectException, require_authorized_page
     from src.platform.auth.routes import router as auth_router
+    from src.platform.routes.admin import router as admin_router
     from src.platform.routes.dashboard import router as dashboard_router
     from src.platform.routes.ingest import router as ingest_router
     from src.platform.routes.review import router as review_router
@@ -231,6 +232,7 @@ a {{ font-size: 0.8rem; font-weight: 600; padding: 0.55rem 1rem; border-radius: 
 
     # Include route modules
     _app.include_router(auth_router)
+    _app.include_router(admin_router)
     _app.include_router(dashboard_router)
     _app.include_router(documents_router)
     _app.include_router(ingest_router)

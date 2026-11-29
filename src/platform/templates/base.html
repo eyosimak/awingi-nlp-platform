@@ -85,6 +85,11 @@
                     <a href="/docs" class="px-3 py-2 rounded-md text-sm font-medium {% if '/docs' in request.url.path or '/redoc' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
                         API Docs
                     </a>
+                    {% if user and user.role == 'admin' %}
+                    <a href="/admin/users" class="px-3 py-2 rounded-md text-sm font-medium {% if '/admin/users' in request.url.path %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                        Users
+                    </a>
+                    {% endif %}
                 </nav>
 
                 <!-- User / Auth Profile & Mobile Menu Toggle -->
@@ -214,6 +219,12 @@
                     <span>API Docs</span>
                     <span class="text-xs text-slate-400">OpenAPI Specification</span>
                 </a>
+                {% if user and user.role == 'admin' %}
+                <a href="/admin/users" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/admin/users' in request.url.path %}bg-indigo-50 text-indigo-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                    <span>Users &amp; Roles</span>
+                    <span class="text-xs text-slate-400">Promote Reviewers</span>
+                </a>
+                {% endif %}
             </div>
         </div>
     </header>

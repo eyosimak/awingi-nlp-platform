@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}User Role Management — Awingi NLP{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900">User &amp; Role Management</h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Review self-registered Contributor accounts and promote vetted linguists to Reviewer so they can validate corpus sentences, verify Agronomic QA entries, and export ML splits.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">Total: {{ role_counts.total }}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">{{ role_counts.contributor }} Contributors</span>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">{{ role_counts.reviewer }} Reviewers</span>
+            <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 font-semibold">{{ role_counts.admin }} Admins</span>
+        </div>
+    </div>
+
+    {% if message %}
+        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+            {{ message }}
+        </div>
+    {% endif %}
+
+    {% if error %}
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+            {{ error }}
+        </div>
+    {% endif %}
+
+    <!-- Users Table -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 font-semibold uppercase tracking-wider">
+                    <tr>
+                        <th class="py-3.5 px-4">User</th>
+                        <th class="py-3.5 px-4">Current Role</th>
+                        <th class="py-3.5 px-4">Status</th>
+                        <th class="py-3.5 px-4">Joined</th>
+                        <th class="py-3.5 px-4 text-right">Role Promotion &amp; Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for account in users_list %}
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-3.5 px-4">
+                                <div class="font-bold text-slate-900">
+                                    {{ account.username }}
+                                    {% if account.id == user.id %}
+                                        <span class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">You</span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-[11px] text-slate-500">{{ account.email }}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize
+                                    {% if account.role == 'admin' %}bg-indigo-100 text-indigo-800
+                                    {% elif account.role == 'reviewer' %}bg-emerald-100 text-emerald-800
+                                    {% else %}bg-amber-100 text-amber-800{% endif %}">
+                                    {{ account.role }}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                {% if account.is_active %}
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Active</span>
+                                {% else %}
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-500 text-[11px]">
+                                {{ account.created_at.strftime("%Y-%m-%d %H:%M") if account.created_at else "—" }}
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
+                                <div class="flex flex-wrap items-center justify-end gap-2">
+                                    {% if account.role == 'contributor' %}
+                                        <form method="POST" action="/admin/users/{{ account.id }}/role">
+                                            <input type="hidden" name="role" value="reviewer">
+                                            <button type="submit" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors">
+                                                Promote to Reviewer
+                                            </button>
+                                        </form>
+                                    {% endif %}
+
+                                    <form method="POST" action="/admin/users/{{ account.id }}/role" class="inline-flex items-center gap-1.5">
+                                        <select name="role" aria-label="Role for {{ account.username }}" class="text-[11px] rounded-md border-slate-300 bg-slate-50 py-1 px-2">
+                                            <option value="contributor" {% if account.role == 'contributor' %}selected{% endif %}>Contributor</option>
+                                            <option value="reviewer" {% if account.role == 'reviewer' %}selected{% endif %}>Reviewer</option>
+                                            <option value="admin" {% if account.role == 'admin' %}selected{% endif %}>Admin</option>
+                                        </select>
+                                        <button type="submit" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
+                                            Save Role
+                                        </button>
+                                    </form>
+
+                                    {% if account.id != user.id %}
+                                        <form method="POST" action="/admin/users/{{ account.id }}/toggle-active">
+                                            <button type="submit" class="px-2.5 py-1 rounded-md text-[11px] font-semibold {% if account.is_active %}bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200{% else %}bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200{% endif %} transition-colors">
+                                                {% if account.is_active %}Deactivate{% else %}Activate{% endif %}
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
