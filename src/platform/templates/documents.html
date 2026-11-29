@@ -16,7 +16,7 @@
             </p>
         </div>
         <div class="flex items-center gap-3">
-            {% if has_duplicate_filenames %}
+            {% if has_duplicate_filenames and user and user.role in ['reviewer', 'admin'] %}
                 <form method="POST" action="/documents/deduplicate">
                     <button type="submit" onclick="return confirm('Deduplicate documents? This will retain the instance with the most approved sentences and delete duplicate runs.')"
                             class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5">
@@ -117,11 +117,13 @@
                                             </button>
                                         </form>
                                     {% endif %}
-                                    <form method="POST" action="/documents/{{ item.doc.id }}/delete" onsubmit="return confirm('Permanently delete {{ item.doc.source_filename }} and all its sentences?');">
-                                        <button type="submit" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors">
-                                            Delete
-                                        </button>
-                                    </form>
+                                    {% if user and user.role == 'admin' %}
+                                        <form method="POST" action="/documents/{{ item.doc.id }}/delete" onsubmit="return confirm('Permanently delete {{ item.doc.source_filename }} and all its sentences?');">
+                                            <button type="submit" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors">
+                                                Delete
+                                            </button>
+                                        </form>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>

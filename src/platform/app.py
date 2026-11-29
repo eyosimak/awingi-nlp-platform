@@ -190,9 +190,10 @@ a {{ font-size: 0.8rem; font-weight: 600; padding: 0.55rem 1rem; border-radius: 
 <body>
 <div class="card">
     <h1>Authorization Required</h1>
-    <p>{exc.detail}</p>
+    <p>{exc.detail}. Newly registered Contributor accounts can upload data via Add Data and draft Agronomic QA entries; contact an Administrator to be promoted to Reviewer.</p>
     <div class="actions">
         <a href="/" class="btn-secondary">Back to Dashboard</a>
+        <a href="/ingest" class="btn-secondary">Add Data</a>
         <a href="/auth/logout" class="btn-primary">Switch Account</a>
     </div>
 </div>

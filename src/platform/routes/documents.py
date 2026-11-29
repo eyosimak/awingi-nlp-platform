@@ -4,6 +4,7 @@ Allows researchers to view, inspect, audit, deduplicate, and prune source docume
 """
 
 from typing import Optional
+from urllib.parse import quote_plus
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func
@@ -11,7 +12,11 @@ from sqlalchemy.orm import Session
 from src.platform.database import get_db
 from src.platform.models import Document, Sentence
 from src.platform.templates import templates
-from src.platform.auth.dependencies import get_current_user_optional, require_role
+from src.platform.auth.dependencies import (
+    get_current_user_optional,
+    require_authorized_page,
+    require_role,
+)
 
 router = APIRouter(tags=["documents"])
 
@@ -94,10 +99,10 @@ async def documents_page(
 async def delete_document(
     doc_id: str,
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user=Depends(require_authorized_page(["admin"])),
 ):
     """
-    Delete a document and all associated sentences via fast bulk deletion.
+    Admin-only deletion of a document and all associated sentences via fast bulk deletion.
     """
     doc = db.query(Document).filter(Document.id == doc_id).first()
     if not doc:
@@ -108,8 +113,9 @@ async def delete_document(
     db.query(Document).filter(Document.id == doc_id).delete(synchronize_session=False)
     db.commit()
 
+    safe_msg = quote_plus(f"Document {filename} and all its sentences were successfully deleted.")
     return RedirectResponse(
-        url=f"/documents?message=Document+{filename}+and+all+its+sentences+were+successfully+deleted.",
+        url=f"/documents?message={safe_msg}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
@@ -153,7 +159,7 @@ async def rollback_batch(
 @router.post("/documents/deduplicate")
 async def deduplicate_documents(
     db: Session = Depends(get_db),
-    user=Depends(get_current_user_optional),
+    user=Depends(require_authorized_page(["reviewer", "admin"])),
 ):
     """
     Finds documents with identical source_filename.

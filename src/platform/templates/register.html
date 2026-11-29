@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Register Reviewer Account — Awingi NLP Platform{% endblock %}
+{% block title %}Register Contributor Account — Awingi NLP Platform{% endblock %}
 
 {% block content %}
 <div class="max-w-md mx-auto my-12 bg-white rounded-2xl p-8 border border-slate-200 shadow-md" x-data="{ showPass: false, password: '', confirmPassword: '' }">
@@ -8,13 +8,13 @@
         <div class="w-12 h-12 rounded-xl bg-brand-600 text-white font-bold text-2xl flex items-center justify-center mx-auto mb-3 shadow-xs">
             A
         </div>
-        <h1 class="text-xl font-bold text-slate-900">Create Reviewer Account</h1>
-        <p class="text-xs text-slate-500 mt-1">Join the Awingi language curation team</p>
+        <h1 class="text-xl font-bold text-slate-900">Create Contributor Account</h1>
+        <p class="text-xs text-slate-500 mt-1">New accounts start as Contributors and can be promoted to Reviewer by an Admin</p>
     </div>
 
     {% if reason == 'auth_required' and not error %}
         <div class="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
-            <span class="font-semibold">Account required:</span> Create a reviewer account or sign in to access Review Corpus, Export Dataset, and API Docs.
+            <span class="font-semibold">Authorization required:</span> Sign in with a promoted Reviewer/Admin account (or register as a Contributor first and request Admin promotion) to access Review Corpus, Export Dataset, and API Docs.
         </div>
     {% endif %}
 

@@ -149,7 +149,7 @@ async def register_submit(
     next: str = Form("/"),
     db: Session = Depends(get_db),
 ):
-    """Create new reviewer account, authenticate immediately, and redirect to next."""
+    """Create new contributor account, authenticate immediately, and redirect to next."""
     clean_username = username.strip()
     clean_email = email.strip().lower()
     target = safe_next_url(next)
@@ -191,9 +191,10 @@ async def register_submit(
     if existing_email:
         return _error_response("Email address is already registered. Please sign in instead.")
 
-    # Ensure default admin exists; newly registered accounts start as authorized reviewers
-    user_count = db.query(User).count()
-    assigned_role = "admin" if user_count == 0 else "reviewer"
+    # Ensure default admin exists; all self-registered users begin as contributors
+    if db.query(User).count() == 0:
+        bootstrap_default_admin(db)
+    assigned_role = "contributor"
 
     new_user = User(
         username=clean_username,
