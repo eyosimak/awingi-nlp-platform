@@ -53,7 +53,7 @@ async def test_auth_pages_render(client: AsyncClient):
 
     reg_resp = await client.get("/auth/register")
     assert reg_resp.status_code == 200
-    assert "Create Reviewer Account" in reg_resp.text
+    assert "Create Contributor Account" in reg_resp.text
     assert "confirm_password" in reg_resp.text
 
 
@@ -81,9 +81,10 @@ async def test_user_registration_and_login_flow(client: AsyncClient, db: Session
     assert reg_resp.headers.get("location") == "/review?status=pending"
     assert "access_token" in reg_resp.cookies
 
-    # 2. Check DB record
+    # 2. Check DB record (defaults to contributor until promoted by admin)
     user = db.query(User).filter(User.username == username).first()
     assert user is not None
+    assert user.role == "contributor"
     assert verify_password(password, user.password_hash)
 
     # 3. Logout
@@ -199,3 +200,66 @@ async def test_public_vs_protected_routes_and_api_docs_rbac(client: AsyncClient,
             follow_redirects=False,
         )
         assert resp.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_admin_promotes_contributor_to_reviewer(client: AsyncClient, db: Session):
+    """Verify /admin/users is admin-only and promotes contributors cleanly to reviewers."""
+    suffix = uuid.uuid4().hex[:8]
+    contrib_name = f"promote_cand_{suffix}"
+    await client.post(
+        "/auth/register",
+        data={
+            "username": contrib_name,
+            "email": f"{contrib_name}@injibara.edu.et",
+            "password": "password123",
+            "confirm_password": "password123",
+        },
+        follow_redirects=False,
+    )
+    cand = db.query(User).filter(User.username == contrib_name).first()
+    assert cand is not None
+    assert cand.role == "contributor"
+
+    # Clear registration session cookie so unauthenticated & Bearer-header requests are isolated
+    client.cookies.clear()
+
+    # Unauthenticated -> 303 redirect to login; contributor/reviewer -> 403
+    unauth_resp = await client.get("/admin/users", follow_redirects=False)
+    assert unauth_resp.status_code == 303
+
+    contrib_token = create_access_token({"sub": cand.username, "role": cand.role})
+    forbidden_resp = await client.get(
+        "/admin/users",
+        headers={"Authorization": f"Bearer {contrib_token}"},
+        follow_redirects=False,
+    )
+    assert forbidden_resp.status_code == 403
+
+    # Admin accesses /admin/users and promotes contributor to reviewer
+    admin_token = _create_user_with_token(db, "admin")
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    page_resp = await client.get("/admin/users", headers=admin_headers)
+    assert page_resp.status_code == 200
+    assert contrib_name in page_resp.text
+
+    promote_resp = await client.post(
+        f"/admin/users/{cand.id}/role",
+        data={"role": "reviewer"},
+        headers=admin_headers,
+        follow_redirects=False,
+    )
+    assert promote_resp.status_code == 303
+
+    db.expire_all()
+    promoted = db.query(User).filter(User.id == cand.id).first()
+    assert promoted.role == "reviewer"
+
+    # Promoted user can now access /review
+    new_token = create_access_token({"sub": promoted.username, "role": promoted.role})
+    rev_resp = await client.get(
+        "/review",
+        headers={"Authorization": f"Bearer {new_token}"},
+        follow_redirects=False,
+    )
+    assert rev_resp.status_code == 200

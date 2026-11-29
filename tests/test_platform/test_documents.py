@@ -7,8 +7,9 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.orm import Session
 from src.platform.app import app
+from src.platform.auth.security import create_access_token, get_password_hash
 from src.platform.database import SessionLocal
-from src.platform.models import Document, Sentence
+from src.platform.models import Document, Sentence, User
 
 
 @pytest.fixture
@@ -27,9 +28,25 @@ async def client():
         yield ac
 
 
+def _role_headers(db: Session, role: str) -> dict:
+    uname = f"doc_{role}_{uuid.uuid4().hex[:8]}"
+    user = User(
+        id=str(uuid.uuid4()),
+        username=uname,
+        email=f"{uname}@injibara.edu.et",
+        password_hash=get_password_hash("secret123"),
+        role=role,
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    token = create_access_token({"sub": user.username, "role": user.role})
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest.mark.asyncio
-async def test_documents_page_renders_html(client: AsyncClient, db: Session):
-    """Ensure the document management page renders with 200 status and lists existing documents."""
+async def test_documents_page_renders_html_without_emojis(client: AsyncClient, db: Session):
+    """Ensure /documents renders publicly, links per-document review, and hides Delete from guests."""
     doc = Document(
         id=str(uuid.uuid4()),
         source_filename="agew_sample_doc.pdf",
@@ -43,11 +60,15 @@ async def test_documents_page_renders_html(client: AsyncClient, db: Session):
     assert response.status_code == 200
     assert "Source Document Catalog" in response.text
     assert "agew_sample_doc.pdf" in response.text
+    assert f"/review?document_id={doc.id}&status=pending" in response.text
+    for emoji in ("✓", "⏳", "⚑"):
+        assert emoji not in response.text
+    assert f"/documents/{doc.id}/delete" not in response.text
 
 
 @pytest.mark.asyncio
-async def test_delete_document_cascades(client: AsyncClient, db: Session):
-    """Ensure deleting a document also deletes attached sentences."""
+async def test_delete_document_requires_admin_and_cascades(client: AsyncClient, db: Session):
+    """Ensure only admins can delete a document and attached sentences cascade."""
     doc_id = str(uuid.uuid4())
     doc = Document(
         id=doc_id,
@@ -70,8 +91,32 @@ async def test_delete_document_cascades(client: AsyncClient, db: Session):
     db.add(sent)
     db.commit()
 
-    response = await client.post(f"/documents/{doc_id}/delete", follow_redirects=False)
-    assert response.status_code == 303
+    # Unsigned -> 303 redirect to login; contributor & reviewer -> 403 Forbidden
+    unauth = await client.post(f"/documents/{doc_id}/delete", follow_redirects=False)
+    assert unauth.status_code == 303
+    assert "/auth/login" in unauth.headers.get("location", "")
+
+    contrib = await client.post(
+        f"/documents/{doc_id}/delete",
+        headers=_role_headers(db, "contributor"),
+        follow_redirects=False,
+    )
+    assert contrib.status_code == 403
+
+    rev = await client.post(
+        f"/documents/{doc_id}/delete",
+        headers=_role_headers(db, "reviewer"),
+        follow_redirects=False,
+    )
+    assert rev.status_code == 403
+
+    # Admin succeeds and cascades
+    admin_resp = await client.post(
+        f"/documents/{doc_id}/delete",
+        headers=_role_headers(db, "admin"),
+        follow_redirects=False,
+    )
+    assert admin_resp.status_code == 303
 
     db.expire_all()
     assert db.query(Document).filter(Document.id == doc_id).first() is None
@@ -79,11 +124,10 @@ async def test_delete_document_cascades(client: AsyncClient, db: Session):
 
 
 @pytest.mark.asyncio
-async def test_deduplicate_documents(client: AsyncClient, db: Session):
-    """Ensure deduplication retains the document with most approvals and removes duplicate runs."""
+async def test_deduplicate_documents_rbac_and_behavior(client: AsyncClient, db: Session):
+    """Ensure reviewer/admin can deduplicate documents while guests and contributors are blocked."""
     shared_filename = f"duplicate_reader_{uuid.uuid4().hex[:8]}.txt"
 
-    # Doc 1: has 1 approved sentence
     doc1 = Document(
         id=str(uuid.uuid4()),
         source_filename=shared_filename,
@@ -103,7 +147,6 @@ async def test_deduplicate_documents(client: AsyncClient, db: Session):
     )
     db.add(sent1)
 
-    # Doc 2: has 0 approved sentences (pending only)
     doc2 = Document(
         id=str(uuid.uuid4()),
         source_filename=shared_filename,
@@ -125,10 +168,22 @@ async def test_deduplicate_documents(client: AsyncClient, db: Session):
     db.commit()
 
     doc1_id = doc1.id
-    doc2_id = doc2.id
 
-    # Trigger deduplication
-    response = await client.post("/documents/deduplicate", follow_redirects=False)
+    unauth = await client.post("/documents/deduplicate", follow_redirects=False)
+    assert unauth.status_code == 303
+
+    contrib = await client.post(
+        "/documents/deduplicate",
+        headers=_role_headers(db, "contributor"),
+        follow_redirects=False,
+    )
+    assert contrib.status_code == 403
+
+    response = await client.post(
+        "/documents/deduplicate",
+        headers=_role_headers(db, "reviewer"),
+        follow_redirects=False,
+    )
     assert response.status_code == 303
 
     db.expire_all()
