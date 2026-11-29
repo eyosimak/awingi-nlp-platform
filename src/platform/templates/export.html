@@ -11,7 +11,7 @@
             Dataset Partitioning &amp; Export Engine
         </h1>
         <p class="text-xs text-slate-500 mt-1">
-            Export curated Awingi sentences into deterministic <code>train</code>, <code>val</code>, and <code>test</code> splits formatted as JSONL for tokenizer training and language modeling.
+            Export curated NFKC-normalized Awingi sentences into deterministic <code>train</code>, <code>val</code>, and <code>test</code> splits formatted as JSONL, SentencePiece TXT, or CSV.
         </p>
     </div>
 
@@ -82,20 +82,33 @@
                 </div>
 
                 <!-- Advanced Options -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Deterministic Seed:</label>
                         <input type="number" name="seed" value="42" required
                                class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
-                        <span class="text-[11px] text-slate-400">Ensures 100% reproducible splits without data leakage</span>
+                        <span class="text-[11px] text-slate-400">Reproducible zero-leakage splits</span>
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Output Format:</label>
-                        <select name="format" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                        <select name="format" x-model="exportFormat" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
                             <option value="jsonl">JSON Lines (.jsonl)</option>
+                            <option value="txt">Plain Text — 1 Sentence/Line (.txt)</option>
+                            <option value="csv">CSV Spreadsheet (.csv)</option>
                         </select>
-                        <span class="text-[11px] text-slate-400">Standard Hugging Face / PyTorch format</span>
+                        <span class="text-[11px] text-slate-400">Hugging Face, SentencePiece, or CSV</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Split Scope:</label>
+                        <select name="split" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                            <option value="all">Combined (Train + Val + Test)</option>
+                            <option value="train">Train Split Only</option>
+                            <option value="val">Validation Split Only</option>
+                            <option value="test">Test Split Only</option>
+                        </select>
+                        <span class="text-[11px] text-slate-400">Download single or merged partitions</span>
                     </div>
                 </div>
 
@@ -111,7 +124,7 @@
                 <!-- Submit Button -->
                 <div class="pt-4">
                     <button type="submit" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all hover:shadow-md">
-                        Download Awingi Corpus JSONL
+                        <span x-text="'Download Awingi Corpus (' + exportFormat.toUpperCase() + ')'">Download Awingi Corpus (JSONL)</span>
                     </button>
                 </div>
 
@@ -152,18 +165,18 @@
                     <span class="text-[10px] text-slate-500">SentencePiece</span>
                 </div>
                 <p class="text-xs text-slate-400 leading-relaxed">
-                    Feed the exported JSONL directly into SentencePiece BPE trainer:
+                    Feed exported <code>train.txt</code> directly into SentencePiece or load <code>.jsonl</code> in Hugging Face:
                 </p>
-                <pre class="bg-slate-950 p-3 rounded-lg text-[11px] font-mono text-emerald-300 overflow-x-auto"><code># Train Awingi BPE (vocab=8000)
+                <pre class="bg-slate-950 p-3 rounded-lg text-[11px] font-mono text-emerald-300 overflow-x-auto"><code># Train Ge'ez Awingi BPE (vocab=8000)
 import sentencepiece as spm
 
 spm.SentencePieceTrainer.train(
     input='train.txt',
-    model_prefix='awingi_bpe_8k',
+    model_prefix='awingi_geez_bpe_8k',
     vocab_size=8000,
-    character_coverage=0.9995,
+    character_coverage=1.0,
     model_type='bpe',
-    user_defined_symbols=['ɨ', 'ŋ']
+    normalization_rule_name='nfkc'
 )</code></pre>
             </div>
 
@@ -181,6 +194,7 @@ spm.SentencePieceTrainer.train(
             approvedCount: approvedCount,
             totalCount: totalCount,
             statusFilter: 'approved',
+            exportFormat: 'jsonl',
             trainRatio: 0.8,
             valRatio: 0.1,
             eligibleCount() {
