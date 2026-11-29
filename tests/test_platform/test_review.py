@@ -195,3 +195,55 @@ async def test_batch_approve_sentences(
     updated2 = db.query(Sentence).filter(Sentence.id == sent2.id).first()
     assert updated1.status == "approved"
     assert updated2.status == "approved"
+
+
+@pytest.mark.asyncio
+async def test_review_document_batch_filters_and_geez_edit(
+    client: AsyncClient, db: Session, reviewer_headers: dict
+):
+    """Verify document_id/batch_id filtering and Ge'ez wordspace/NFKC edit normalization."""
+    batch_tag = f"batch-{uuid.uuid4().hex[:8]}"
+    doc = Document(
+        id=str(uuid.uuid4()),
+        source_filename="agaw_poetry.pdf",
+        doc_type="literature",
+        title="Agaw Poetry Reader",
+        batch_id=batch_tag,
+    )
+    db.add(doc)
+    sent = Sentence(
+        id=str(uuid.uuid4()),
+        document_id=doc.id,
+        raw_text='Quote "test" and ጝ/ቕ.',
+        normalized_text='Quote "test" and ጝ/ቕ.',
+        language="awn",
+        char_count=22,
+        word_count=4,
+        domain="literature",
+        status="pending",
+    )
+    db.add(sent)
+    db.commit()
+
+    resp = await client.get(
+        f"/review?status=pending&document_id={doc.id}&batch_id={batch_tag}",
+        headers=reviewer_headers,
+    )
+    assert resp.status_code == 200
+    assert "Agaw Poetry Reader" in resp.text
+    assert 'data-text="Quote &#34;test&#34; and ጝ/ቕ."' in resp.text
+
+    geez_edit = "አዊ፡አጋውኺ   ቕትርስ።"
+    edit_resp = await client.post(
+        f"/review/{sent.id}/edit",
+        data={"normalized_text": geez_edit, "return_url": "/review"},
+        headers=reviewer_headers,
+        follow_redirects=False,
+    )
+    assert edit_resp.status_code == 303
+
+    db.expire_all()
+    updated = db.query(Sentence).filter(Sentence.id == sent.id).first()
+    assert updated.normalized_text == "አዊ፡አጋውኺ ቕትርስ።"
+    assert updated.word_count == 3
+    assert updated.status == "approved"

@@ -138,3 +138,62 @@ async def test_export_invalid_ratio_rejected(client: AsyncClient, reviewer_heade
         headers=reviewer_headers,
     )
     assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_export_txt_csv_formats_and_split_filter(
+    client: AsyncClient, db: Session, reviewer_headers: dict
+):
+    """Verify .txt SentencePiece output, .csv spreadsheet export, and single-split filtering."""
+    doc = Document(
+        id=str(uuid.uuid4()),
+        source_filename="geez_agronomy.pdf",
+        doc_type="agriculture",
+    )
+    db.add(doc)
+
+    test_domain = f"agronomy_{uuid.uuid4().hex[:8]}"
+    prefix = uuid.uuid4().hex[:8]
+    for i in range(10):
+        db.add(
+            Sentence(
+                id=f"fmt-{prefix}-{i:03d}",
+                document_id=doc.id,
+                raw_text=f"አዊ\u00a0አጋውኺ\u2003ጝ{i}።",
+                normalized_text=f"አዊ\u00a0አጋውኺ\u2003ጝ{i}።",
+                language="awn",
+                char_count=12,
+                word_count=2,
+                domain=test_domain,
+                orthography_standard="geez_official",
+                status="approved",
+            )
+        )
+    db.commit()
+
+    # 1. TXT train-only export (80% of 10 = 8 lines, NFKC collapsed whitespace)
+    txt_resp = await client.get(
+        f"/api/export?format=txt&split=train&status=approved&domain={test_domain}&train_ratio=0.8&val_ratio=0.1&seed=42",
+        headers=reviewer_headers,
+    )
+    assert txt_resp.status_code == 200
+    assert "text/plain" in txt_resp.headers.get("content-type", "")
+    assert txt_resp.headers.get("X-Exported-Count") == "8"
+    txt_lines = [line for line in txt_resp.text.splitlines() if line.strip()]
+    assert len(txt_lines) == 8
+    assert all("\u00a0" not in line and "\u2003" not in line for line in txt_lines)
+
+    # 2. CSV combined export (header + 10 rows)
+    csv_resp = await client.get(
+        f"/api/export?format=csv&status=approved&domain={test_domain}&seed=42",
+        headers=reviewer_headers,
+    )
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.headers.get("content-type", "")
+    csv_lines = [line for line in csv_resp.text.splitlines() if line.strip()]
+    assert len(csv_lines) == 11
+    assert csv_lines[0].startswith("id,text,raw_text,language,domain,orthography_standard,split")
+
+    # 3. Unsupported format -> 400
+    bad_fmt = await client.get("/api/export?format=parquet", headers=reviewer_headers)
+    assert bad_fmt.status_code == 400
