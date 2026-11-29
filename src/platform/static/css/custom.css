@@ -64,10 +64,10 @@
         line-height: 2.5rem !important;
     }
 
-    /* Allow action button rows and story.html masthead metadata bars to wrap gracefully on small screens */
-    .flex.items-center.gap-6,
-    .flex.items-center.gap-3,
-    .flex.items-center.gap-2 {
+    /* Allow action button rows and story.html masthead metadata bars to wrap gracefully inside main content only */
+    main .flex.items-center.gap-6,
+    main .flex.items-center.gap-3,
+    main .flex.items-center.gap-2 {
         flex-wrap: wrap;
     }
 
