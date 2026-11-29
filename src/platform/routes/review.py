@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from src.platform.database import get_db
 from src.platform.models import Document, Sentence, User
 from src.platform.templates import templates
+from src.platform.text_utils import count_awingi_words, normalize_awingi_text
 from src.platform.auth.dependencies import require_authorized_page, safe_next_url
 
 router = APIRouter(tags=["review"])
@@ -171,10 +172,10 @@ async def edit_sentence(
     """
     sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
     if sentence and normalized_text.strip():
-        clean_text = normalized_text.strip()
+        clean_text = normalize_awingi_text(normalized_text)
         sentence.normalized_text = clean_text
         sentence.char_count = len(clean_text)
-        sentence.word_count = len(clean_text.split())
+        sentence.word_count = count_awingi_words(clean_text)
         sentence.status = "approved"
         sentence.reviewed_by = user.id
         sentence.reviewed_at = datetime.utcnow()

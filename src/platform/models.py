@@ -70,7 +70,7 @@ class Sentence(Base):
     word_count = Column(Integer, default=0)
     is_duplicate = Column(Boolean, default=False, index=True)
     duplicate_of_id = Column(String(36), nullable=True)
-    orthography_standard = Column(String(30), default="latin_official")
+    orthography_standard = Column(String(30), default="geez_official")
     domain = Column(String(30), default="general", index=True)
 
     # Human Review Workflow

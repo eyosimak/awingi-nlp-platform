@@ -14,6 +14,7 @@ from src.common.schemas import IngestionBatch
 from src.platform.database import get_db
 from src.platform.models import Document, Sentence
 from src.platform.templates import templates
+from src.platform.text_utils import clean_manual_geez_line, count_awingi_words, normalize_awingi_text
 from src.platform.auth.dependencies import get_current_user_optional
 
 router = APIRouter(tags=["ingestion"])
@@ -108,8 +109,8 @@ def _persist_ingestion_batch(db: Session, batch: IngestionBatch) -> Dict[str, ob
             skipped += 1
             continue
 
-        norm_key = sent.normalized_text.strip()
-        if norm_key in existing_in_doc or norm_key in seen_in_payload:
+        norm_key = normalize_awingi_text(sent.normalized_text)
+        if not norm_key or norm_key in existing_in_doc or norm_key in seen_in_payload:
             skipped += 1
             continue
         seen_in_payload.add(norm_key)
@@ -118,10 +119,10 @@ def _persist_ingestion_batch(db: Session, batch: IngestionBatch) -> Dict[str, ob
             id=str(uuid.uuid4()),
             document_id=doc.id,
             raw_text=sent.raw_text,
-            normalized_text=sent.normalized_text,
+            normalized_text=norm_key,
             language=sent.language or "awn",
-            char_count=sent.char_count,
-            word_count=sent.word_count,
+            char_count=len(norm_key),
+            word_count=count_awingi_words(norm_key),
             is_duplicate=sent.is_duplicate,
             duplicate_of_id=sent.duplicate_of_id,
             orthography_standard=sent.orthography_standard or "geez_official",
@@ -187,7 +188,20 @@ async def ingest_manual_text(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    total_chars = sum(len(line) for line in lines)
+    clean_ortho = orthography_standard.strip() or "geez_official"
+    normalized_pairs = []
+    seen_local = set()
+    for line in lines:
+        cleaned_text = clean_manual_geez_line(line, clean_ortho)
+        if not cleaned_text or cleaned_text in seen_local:
+            continue
+        seen_local.add(cleaned_text)
+        normalized_pairs.append((line, cleaned_text))
+
+    existing_texts = _find_existing_texts(db, [cleaned for _, cleaned in normalized_pairs])
+    deduped_pairs = [(raw, cleaned) for raw, cleaned in normalized_pairs if cleaned not in existing_texts]
+
+    total_chars = sum(len(cleaned) for _, cleaned in deduped_pairs)
     doc = Document(
         id=str(uuid.uuid4()),
         source_filename=source_filename.strip(),
@@ -195,32 +209,31 @@ async def ingest_manual_text(
         title=title.strip() if title else source_filename.strip(),
         total_characters=total_chars,
         total_raw_lines=len(lines),
-        total_sentences=len(lines),
+        total_sentences=len(deduped_pairs),
         extraction_status="success",
-        pipeline_version="direct-input-0.1.0",
+        pipeline_version="direct-input-0.2.0",
         batch_id=str(uuid.uuid4()),
     )
     db.add(doc)
 
-    for line in lines:
-        cleaned_text = " ".join(line.split())
+    for raw_line, cleaned_text in deduped_pairs:
         sentence = Sentence(
             id=str(uuid.uuid4()),
             document_id=doc.id,
-            raw_text=line,
+            raw_text=raw_line,
             normalized_text=cleaned_text,
             language="awn",
             char_count=len(cleaned_text),
-            word_count=len(cleaned_text.split()),
+            word_count=count_awingi_words(cleaned_text),
             domain=domain.strip(),
-            orthography_standard=orthography_standard.strip(),
+            orthography_standard=clean_ortho,
             status="pending",
         )
         db.add(sentence)
 
     db.commit()
     return RedirectResponse(
-        url=f"/review?status=pending&domain={domain.strip()}",
+        url=f"/review?status=pending&domain={domain.strip()}&document_id={doc.id}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 

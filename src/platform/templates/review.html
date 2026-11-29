@@ -86,8 +86,8 @@
 
             <!-- Search Query -->
             <div class="w-full sm:flex-1 relative">
-                <input type="text" name="q" value="{{ search_query }}" placeholder="Search Awingi words (e.g. qutɨrsɨ, agawxi)..."
-                       class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                <input type="text" name="q" value="{{ search_query }}" placeholder="Search Awingi words (e.g. አዊ, ጝ, ቕ, ፅ)..."
+                       class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3 awingi-text">
             </div>
 
             <button type="submit" class="w-full sm:w-auto px-4 py-2 bg-slate-800 text-white text-xs font-semibold rounded-lg hover:bg-slate-900 transition-colors">
@@ -277,7 +277,7 @@
                 Edit Awingi Normalized Sentence
             </h3>
             <p class="text-xs text-slate-500">
-                Correct spelling, barred-i, or glottal characters. Submitting will update the normalized text and approve the sentence.
+                Correct Ge'ez spelling, Awingi fidels (ጝ, ቕ, ኽ, ፅ), or Ethiopic punctuation (።, ፣, ፧). Submitting applies NFKC normalization and approves the sentence.
             </p>
             <form :action="'/review/' + activeSentenceId + '/edit'" method="POST" class="space-y-4">
                 <input type="hidden" name="return_url" value="{{ request.url }}">
@@ -287,14 +287,26 @@
                               class="w-full text-sm font-medium rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 awingi-text"></textarea>
                 </div>
 
-                <!-- Special Character Insert Buttons -->
-                <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-lg border border-slate-200 text-xs">
-                    <span class="text-slate-500 font-medium">Quick Insert:</span>
-                    <button type="button" @click="editText += 'ɨ'" class="px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold hover:bg-brand-50 hover:border-brand-300">ɨ</button>
-                    <button type="button" @click="editText += 'Ɨ'" class="px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold hover:bg-brand-50 hover:border-brand-300">Ɨ</button>
-                    <button type="button" @click="editText += 'ŋ'" class="px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold hover:bg-brand-50 hover:border-brand-300">ŋ</button>
-                    <button type="button" @click="editText += 'Ŋ'" class="px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold hover:bg-brand-50 hover:border-brand-300">Ŋ</button>
-                    <button type="button" @click="editText += '\''" class="px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold hover:bg-brand-50 hover:border-brand-300">'</button>
+                <!-- Special Character Insert Buttons (Ge'ez Awingi Primary + Legacy Latin) -->
+                <div class="space-y-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-slate-600 font-semibold mr-1">Ge'ez Fidels &amp; Punctuation:</span>
+                        <button type="button" @click="editText += 'ጝ'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">ጝ</button>
+                        <button type="button" @click="editText += 'ቕ'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">ቕ</button>
+                        <button type="button" @click="editText += 'ኽ'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">ኽ</button>
+                        <button type="button" @click="editText += 'ፅ'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">ፅ</button>
+                        <button type="button" @click="editText += '።'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">።</button>
+                        <button type="button" @click="editText += '፣'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">፣</button>
+                        <button type="button" @click="editText += '፧'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">፧</button>
+                        <button type="button" @click="editText += '፡'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">፡</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                        <span>Legacy Latin:</span>
+                        <button type="button" @click="editText += 'ɨ'" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono hover:bg-slate-100">ɨ</button>
+                        <button type="button" @click="editText += 'Ɨ'" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono hover:bg-slate-100">Ɨ</button>
+                        <button type="button" @click="editText += 'ŋ'" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono hover:bg-slate-100">ŋ</button>
+                        <button type="button" @click="editText += 'Ŋ'" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono hover:bg-slate-100">Ŋ</button>
+                    </div>
                 </div>
 
                 <div class="flex justify-end gap-2">
