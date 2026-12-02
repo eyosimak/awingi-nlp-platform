@@ -7,7 +7,7 @@ for extracted Awingi sentences.
 from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, Query, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from src.platform.database import get_db
@@ -122,8 +122,20 @@ async def review_page(
     )
 
 
+def _review_action_response(
+    request: Request,
+    return_url: str,
+    payload: dict,
+):
+    """Return JSON for in-place AJAX review updates or preserve 303 redirect for form submissions."""
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse(payload)
+    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
+
+
 @router.post("/review/{sentence_id}/approve")
 async def approve_sentence(
+    request: Request,
     sentence_id: str,
     return_url: str = Form(default="/review"),
     db: Session = Depends(get_db),
@@ -131,16 +143,35 @@ async def approve_sentence(
 ):
     """Approve a sentence for inclusion in the final training dataset."""
     sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
-    if sentence:
-        sentence.status = "approved"
-        sentence.reviewed_by = user.id
-        sentence.reviewed_at = datetime.utcnow()
-        db.commit()
-    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
+    if not sentence:
+        return _review_action_response(
+            request, return_url, {"ok": False, "detail": "Sentence not found", "sentence_id": sentence_id}
+        )
+
+    previous_status = sentence.status
+    sentence.status = "approved"
+    sentence.reviewed_by = user.id
+    sentence.reviewed_at = datetime.utcnow()
+    db.commit()
+    return _review_action_response(
+        request,
+        return_url,
+        {
+            "ok": True,
+            "sentence_id": sentence.id,
+            "previous_status": previous_status,
+            "new_status": sentence.status,
+            "normalized_text": sentence.normalized_text,
+            "char_count": sentence.char_count,
+            "word_count": sentence.word_count,
+            "reviewer_note": sentence.reviewer_note,
+        },
+    )
 
 
 @router.post("/review/{sentence_id}/flag")
 async def flag_sentence(
+    request: Request,
     sentence_id: str,
     note: str = Form(default=""),
     return_url: str = Form(default="/review"),
@@ -149,17 +180,36 @@ async def flag_sentence(
 ):
     """Flag a sentence for linguistic anomalies, OCR noise, or orthographic defects."""
     sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
-    if sentence:
-        sentence.status = "flagged"
-        sentence.reviewer_note = note.strip()
-        sentence.reviewed_by = user.id
-        sentence.reviewed_at = datetime.utcnow()
-        db.commit()
-    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
+    if not sentence:
+        return _review_action_response(
+            request, return_url, {"ok": False, "detail": "Sentence not found", "sentence_id": sentence_id}
+        )
+
+    previous_status = sentence.status
+    sentence.status = "flagged"
+    sentence.reviewer_note = note.strip()
+    sentence.reviewed_by = user.id
+    sentence.reviewed_at = datetime.utcnow()
+    db.commit()
+    return _review_action_response(
+        request,
+        return_url,
+        {
+            "ok": True,
+            "sentence_id": sentence.id,
+            "previous_status": previous_status,
+            "new_status": sentence.status,
+            "normalized_text": sentence.normalized_text,
+            "char_count": sentence.char_count,
+            "word_count": sentence.word_count,
+            "reviewer_note": sentence.reviewer_note,
+        },
+    )
 
 
 @router.post("/review/{sentence_id}/edit")
 async def edit_sentence(
+    request: Request,
     sentence_id: str,
     normalized_text: str = Form(...),
     return_url: str = Form(default="/review"),
@@ -171,7 +221,13 @@ async def edit_sentence(
     Preserves raw_text for provenance tracking and marks the sentence as approved.
     """
     sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
-    if sentence and normalized_text.strip():
+    if not sentence:
+        return _review_action_response(
+            request, return_url, {"ok": False, "detail": "Sentence not found", "sentence_id": sentence_id}
+        )
+
+    previous_status = sentence.status
+    if normalized_text.strip():
         clean_text = normalize_awingi_text(normalized_text)
         sentence.normalized_text = clean_text
         sentence.text_hash = compute_text_hash(clean_text)
@@ -181,11 +237,26 @@ async def edit_sentence(
         sentence.reviewed_by = user.id
         sentence.reviewed_at = datetime.utcnow()
         db.commit()
-    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
+
+    return _review_action_response(
+        request,
+        return_url,
+        {
+            "ok": True,
+            "sentence_id": sentence.id,
+            "previous_status": previous_status,
+            "new_status": sentence.status,
+            "normalized_text": sentence.normalized_text,
+            "char_count": sentence.char_count,
+            "word_count": sentence.word_count,
+            "reviewer_note": sentence.reviewer_note,
+        },
+    )
 
 
 @router.post("/review/{sentence_id}/reject")
 async def reject_sentence(
+    request: Request,
     sentence_id: str,
     return_url: str = Form(default="/review"),
     db: Session = Depends(get_db),
@@ -193,12 +264,30 @@ async def reject_sentence(
 ):
     """Mark a sentence as rejected (excluded from training)."""
     sentence = db.query(Sentence).filter(Sentence.id == sentence_id).first()
-    if sentence:
-        sentence.status = "rejected"
-        sentence.reviewed_by = user.id
-        sentence.reviewed_at = datetime.utcnow()
-        db.commit()
-    return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
+    if not sentence:
+        return _review_action_response(
+            request, return_url, {"ok": False, "detail": "Sentence not found", "sentence_id": sentence_id}
+        )
+
+    previous_status = sentence.status
+    sentence.status = "rejected"
+    sentence.reviewed_by = user.id
+    sentence.reviewed_at = datetime.utcnow()
+    db.commit()
+    return _review_action_response(
+        request,
+        return_url,
+        {
+            "ok": True,
+            "sentence_id": sentence.id,
+            "previous_status": previous_status,
+            "new_status": sentence.status,
+            "normalized_text": sentence.normalized_text,
+            "char_count": sentence.char_count,
+            "word_count": sentence.word_count,
+            "reviewer_note": sentence.reviewer_note,
+        },
+    )
 
 
 @router.post("/review/batch-approve")

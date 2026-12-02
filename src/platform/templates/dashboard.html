@@ -6,17 +6,17 @@
 <div class="space-y-8">
 
     {% if user and user.role == 'contributor' %}
-    <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
             <span class="font-bold">Contributor Account Active:</span>
             You can upload corpus texts via <a href="/ingest" class="underline font-semibold">Add Data</a> and draft fact sheets in <a href="/agronomy" class="underline font-semibold">Agronomy QA</a>. An Administrator will promote your account to <strong>Reviewer</strong> to unlock corpus review, QA verification, and dataset exports.
         </div>
-        <span class="shrink-0 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold text-[11px] uppercase tracking-wider">Pending Reviewer Promotion</span>
+        <span class="shrink-0 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/25 text-amber-800 dark:text-amber-200 font-semibold text-[11px] uppercase tracking-wider">Pending Reviewer Promotion</span>
     </div>
     {% endif %}
 
     <!-- Header Banner -->
-    <div class="bg-gradient-to-r from-brand-800 to-brand-600 rounded-2xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
+    <div class="bg-gradient-to-r from-brand-800 to-brand-600 dark:from-emerald-950 dark:to-brand-900 dark:border dark:border-emerald-800/50 rounded-2xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
         <div class="relative z-10 max-w-3xl">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-900/60 text-emerald-200 border border-emerald-500/30 mb-3">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -51,70 +51,70 @@
     <!-- Metric Stat Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <!-- Documents Card -->
-        <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs hover:border-slate-300 transition-all">
+        <div class="bg-white dark:bg-[#111827] rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-medium uppercase tracking-wider text-slate-500">Source Documents</span>
-                <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700">DOCS</span>
+                <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Source Documents</span>
+                <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300">DOCS</span>
             </div>
             <div class="mt-3 flex items-baseline gap-2">
-                <span class="text-3xl font-extrabold text-slate-900">{{ stats.total_documents }}</span>
-                <span class="text-xs text-slate-500">books &amp; articles</span>
+                <span class="text-3xl font-extrabold text-slate-900 dark:text-slate-100">{{ stats.total_documents }}</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">books &amp; articles</span>
             </div>
-            <p class="mt-2 text-xs text-slate-500">Extracted and ingested</p>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Extracted and ingested</p>
         </div>
 
         <!-- Total Sentences Card -->
-        <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs hover:border-slate-300 transition-all">
+        <div class="bg-white dark:bg-[#111827] rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-medium uppercase tracking-wider text-slate-500">Unique Sentences</span>
-                <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">SENTS</span>
+                <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Unique Sentences</span>
+                <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">SENTS</span>
             </div>
             <div class="mt-3 flex items-baseline gap-2">
-                <span class="text-3xl font-extrabold text-slate-900">{{ stats.total_sentences }}</span>
-                <span class="text-xs text-slate-400">({{ stats.duplicate_sentences }} dupes filtered)</span>
+                <span class="text-3xl font-extrabold text-slate-900 dark:text-slate-100">{{ stats.total_sentences }}</span>
+                <span class="text-xs text-slate-400 dark:text-slate-500">({{ stats.duplicate_sentences }} dupes filtered)</span>
             </div>
-            <p class="mt-2 text-xs text-slate-500">Deduplicated corpus</p>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Deduplicated corpus</p>
         </div>
 
         <!-- Approved Sentences Card -->
-        <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs hover:border-slate-300 transition-all">
+        <div class="bg-white dark:bg-[#111827] rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-medium uppercase tracking-wider text-slate-500">Approved for ML</span>
-                <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-700">VALIDATED</span>
+                <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Approved for ML</span>
+                <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300">VALIDATED</span>
             </div>
             <div class="mt-3 flex items-baseline gap-2">
-                <span class="text-3xl font-extrabold text-brand-700">{{ stats.approved_sentences }}</span>
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">{{ stats.approval_rate }}%</span>
+                <span class="text-3xl font-extrabold text-brand-700 dark:text-emerald-400">{{ stats.approved_sentences }}</span>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300">{{ stats.approval_rate }}%</span>
             </div>
-            <p class="mt-2 text-xs text-slate-500">{{ stats.pending_sentences }} awaiting review</p>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ stats.pending_sentences }} awaiting review</p>
         </div>
 
         <!-- Total Words Card -->
-        <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs hover:border-slate-300 transition-all">
+        <div class="bg-white dark:bg-[#111827] rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Word Count</span>
-                <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700">WORDS</span>
+                <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Word Count</span>
+                <span class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">WORDS</span>
             </div>
             <div class="mt-3 flex items-baseline gap-2">
-                <span class="text-3xl font-extrabold text-slate-900">{{ "{:,}".format(stats.total_words) }}</span>
-                <span class="text-xs text-slate-500">tokens</span>
+                <span class="text-3xl font-extrabold text-slate-900 dark:text-slate-100">{{ "{:,}".format(stats.total_words) }}</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">tokens</span>
             </div>
-            <p class="mt-2 text-xs text-slate-500">Target for Tokenizer: ~500k words</p>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Target for Tokenizer: ~500k words</p>
         </div>
     </div>
 
     <!-- Review Progress Breakdown -->
-    <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs">
+    <div class="bg-white dark:bg-[#111827] rounded-xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xs">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
             <div>
-                <h2 class="text-base font-bold text-slate-900">Corpus Curation &amp; Validation Progress</h2>
-                <p class="text-xs text-slate-500">Human-in-the-loop review status across the entire dataset</p>
+                <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Corpus Curation &amp; Validation Progress</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Human-in-the-loop review status across the entire dataset</p>
             </div>
-            <div class="flex items-center gap-4 text-xs">
+            <div class="flex flex-wrap items-center gap-4 text-xs text-slate-700 dark:text-slate-300">
                 <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span> Approved ({{ stats.approved_sentences }})</span>
                 <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400"></span> Pending ({{ stats.pending_sentences }})</span>
                 <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500"></span> Flagged ({{ stats.flagged_sentences }})</span>
-                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-300"></span> Rejected ({{ stats.rejected_sentences }})</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600"></span> Rejected ({{ stats.rejected_sentences }})</span>
             </div>
         </div>
 
@@ -128,11 +128,11 @@
         {% else %}
             {% set app_pct = 0 %}{% set pend_pct = 100 %}{% set flag_pct = 0 %}{% set rej_pct = 0 %}
         {% endif %}
-        <div class="h-3 w-full bg-slate-100 rounded-full overflow-hidden flex shadow-inner">
+        <div class="h-3 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex shadow-inner">
             <div style="width: {{ app_pct }}%" class="bg-emerald-500 transition-all duration-500" title="Approved: {{ stats.approved_sentences }}"></div>
             <div style="width: {{ pend_pct }}%" class="bg-amber-400 transition-all duration-500" title="Pending: {{ stats.pending_sentences }}"></div>
             <div style="width: {{ flag_pct }}%" class="bg-rose-500 transition-all duration-500" title="Flagged: {{ stats.flagged_sentences }}"></div>
-            <div style="width: {{ rej_pct }}%" class="bg-slate-300 transition-all duration-500" title="Rejected: {{ stats.rejected_sentences }}"></div>
+            <div style="width: {{ rej_pct }}%" class="bg-slate-300 dark:bg-slate-600 transition-all duration-500" title="Rejected: {{ stats.rejected_sentences }}"></div>
         </div>
     </div>
 
@@ -140,42 +140,42 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         <!-- Domain Breakdown -->
-        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs">
-            <h2 class="text-base font-bold text-slate-900 mb-1">Domain Distribution</h2>
-            <p class="text-xs text-slate-500 mb-4">Coverage by semantic field</p>
+        <div class="bg-white dark:bg-[#111827] rounded-xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xs">
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">Domain Distribution</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Coverage by semantic field</p>
             <div class="space-y-3">
                 {% for d in stats.domains %}
-                    <div class="p-3 rounded-lg border border-slate-100 bg-slate-50 flex items-center justify-between">
+                    <div class="p-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
                         <div class="flex items-center gap-2">
-                            <span class="text-xs font-semibold capitalize text-slate-800">{{ d.domain }}</span>
+                            <span class="text-xs font-semibold capitalize text-slate-800 dark:text-slate-200">{{ d.domain }}</span>
                         </div>
-                        <span class="text-xs font-mono font-bold px-2 py-1 bg-white rounded border border-slate-200 text-slate-700">
+                        <span class="text-xs font-mono font-bold px-2 py-1 bg-white dark:bg-slate-900 rounded border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
                             {{ d.count }} sentences
                         </span>
                     </div>
                 {% else %}
-                    <p class="text-xs text-slate-400 py-4 text-center">No domain data yet.</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">No domain data yet.</p>
                 {% endfor %}
             </div>
         </div>
 
         <!-- Recent Document Batches -->
-        <div class="lg:col-span-2 bg-white rounded-xl p-6 border border-slate-200 shadow-2xs">
+        <div class="lg:col-span-2 bg-white dark:bg-[#111827] rounded-xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xs">
             <div class="flex items-center justify-between mb-4">
                 <div>
-                    <h2 class="text-base font-bold text-slate-900">Recent Document Ingestions</h2>
-                    <p class="text-xs text-slate-500">Processed sources in database</p>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Recent Document Ingestions</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Processed sources in database</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="text-xs text-slate-400">{{ stats.recent_documents|length }} files</span>
-                    <a href="/ingest" class="text-xs font-semibold text-brand-600 hover:text-brand-800">+ Add Data</a>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">{{ stats.recent_documents|length }} files</span>
+                    <a href="/ingest" class="text-xs font-semibold text-brand-600 dark:text-emerald-400 hover:text-brand-800 dark:hover:text-emerald-300">+ Add Data</a>
                 </div>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left text-xs">
                     <thead>
-                        <tr class="text-slate-500 font-semibold uppercase tracking-wider">
+                        <tr class="text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
                             <th class="py-2.5 px-3">Filename / Title</th>
                             <th class="py-2.5 px-3">Type</th>
                             <th class="py-2.5 px-3">Characters</th>
@@ -183,18 +183,18 @@
                             <th class="py-2.5 px-3">Status</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
                         {% for doc in stats.recent_documents %}
-                            <tr class="hover:bg-slate-50">
-                                <td class="py-2.5 px-3 font-medium text-slate-900">
+                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                <td class="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">
                                     <div>{{ doc.source_filename }}</div>
-                                    {% if doc.title %}<div class="text-[11px] text-slate-400 truncate max-w-xs">{{ doc.title }}</div>{% endif %}
+                                    {% if doc.title %}<div class="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-xs">{{ doc.title }}</div>{% endif %}
                                 </td>
-                                <td class="py-2.5 px-3 text-slate-600 capitalize">{{ doc.doc_type }}</td>
-                                <td class="py-2.5 px-3 font-mono text-slate-600">{{ "{:,}".format(doc.total_characters) }}</td>
-                                <td class="py-2.5 px-3 font-mono font-semibold text-slate-800">{{ doc.total_sentences }}</td>
+                                <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300 capitalize">{{ doc.doc_type }}</td>
+                                <td class="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300">{{ "{:,}".format(doc.total_characters) }}</td>
+                                <td class="py-2.5 px-3 font-mono font-semibold text-slate-800 dark:text-slate-100">{{ doc.total_sentences }}</td>
                                 <td class="py-2.5 px-3">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {% if doc.extraction_status == 'success' %}bg-emerald-100 text-emerald-800{% else %}bg-amber-100 text-amber-800{% endif %}">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {% if doc.extraction_status == 'success' %}bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300{% else %}bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300{% endif %}">
                                         {{ doc.extraction_status }}
                                     </span>
                                 </td>

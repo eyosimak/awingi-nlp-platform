@@ -1,4 +1,9 @@
-/* Awingi NLP Platform – Custom Stylesheet (Mobile & Desktop Optimized) */
+/* Awingi NLP Platform – Custom Stylesheet (Mobile, Desktop & Dark Mode Optimized) */
+
+/* Native browser widgets (scrollbars, checkboxes, selects) adapt cleanly when .dark is active */
+html.dark {
+    color-scheme: dark;
+}
 
 /* Ensure proper font rendering for both Ge'ez script (Ethiopic) and Latin orthographies */
 .awingi-text {
@@ -23,6 +28,20 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Engineer Dark Mode baseline for native form controls */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.dark select,
+html.dark textarea {
+    background-color: #0b1220;
+    color: #f1f5f9;
+    border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+    color: #64748b;
+}
+
 /* Custom scrollbars for data tables */
 ::-webkit-scrollbar {
     width: 6px;
@@ -40,6 +59,18 @@
 
 ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
+}
+
+html.dark ::-webkit-scrollbar-track {
+    background: #0f172a;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+    background: #334155;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #475569;
 }
 
 /* Non-intrusive mobile responsiveness safeguards across all child templates (< 768px) */

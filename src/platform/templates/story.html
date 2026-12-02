@@ -72,11 +72,42 @@
     .ornament-rule:not(:empty)::after {
         margin-left: 1.5em;
     }
+
+    /* Warm archival dark theme overrides for /story exhibition */
+    html.dark .story-exhibition {
+        background-color: #161412 !important;
+        color: #EDE8DF !important;
+    }
+    html.dark .story-exhibition .bg-\[\#FAF8F3\] {
+        background-color: #161412 !important;
+    }
+    html.dark .story-exhibition .bg-\[\#F3EFE7\] {
+        background-color: #1E1B18 !important;
+    }
+    html.dark .story-exhibition .bg-white {
+        background-color: #211E1A !important;
+    }
+    html.dark .story-exhibition .text-\[\#24221F\] {
+        color: #EDE8DF !important;
+    }
+    html.dark .story-exhibition .text-\[\#615C54\] {
+        color: #B8B0A3 !important;
+    }
+    html.dark .story-exhibition .text-\[\#81796F\] {
+        color: #9A9185 !important;
+    }
+    html.dark .story-exhibition .border-\[\#D9D1C6\] {
+        border-color: #36312B !important;
+    }
+    html.dark .story-exhibition .ornament-rule::before,
+    html.dark .story-exhibition .ornament-rule::after {
+        border-bottom-color: #36312B;
+    }
 </style>
 {% endblock %}
 
 {% block full_content %}
-<div class="bg-[#FAF8F3] text-[#24221F] selection:bg-[#E7D5CA] selection:text-[#24221F] min-h-screen font-sans" x-data="{
+<div class="story-exhibition bg-[#FAF8F3] text-[#24221F] selection:bg-[#E7D5CA] selection:text-[#24221F] min-h-screen font-sans" x-data="{
     activeScript: 'latin',
     selectedWoreda: 0,
     showBiblio: false,

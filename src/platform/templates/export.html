@@ -6,11 +6,11 @@
 <div class="space-y-8" x-data="exportApp({{ approved_count }}, {{ total_count }})">
 
     <!-- Header -->
-    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
-        <h1 class="text-xl font-bold text-slate-900">
+    <div class="bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-slate-100">
             Dataset Partitioning &amp; Export Engine
         </h1>
-        <p class="text-xs text-slate-500 mt-1">
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Export curated NFKC-normalized Awingi sentences into deterministic <code>train</code>, <code>val</code>, and <code>test</code> splits formatted as JSONL, SentencePiece TXT, or CSV.
         </p>
     </div>
@@ -19,24 +19,24 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
         <!-- Left: Configuration Form -->
-        <div class="lg:col-span-2 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs space-y-6">
-            <h2 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">Export Configuration</h2>
+        <div class="lg:col-span-2 bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-6">
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-3">Export Configuration</h2>
 
             <form action="/api/export" method="GET" class="space-y-5">
                 
                 <!-- Inclusion Filter -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Sentence Status:</label>
-                        <select name="status" x-model="statusFilter" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Sentence Status:</label>
+                        <select name="status" x-model="statusFilter" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                             <option value="approved">Approved Only (Recommended: {{ approved_count }})</option>
                             <option value="all">All Non-Duplicates ({{ total_count }})</option>
                         </select>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Domain Filter:</label>
-                        <select name="domain" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Domain Filter:</label>
+                        <select name="domain" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                             <option value="all">All Domains</option>
                             {% for d in domains %}
                                 <option value="{{ d }}">{{ d|capitalize }}</option>
@@ -46,14 +46,14 @@
                 </div>
 
                 <!-- Split Sliders -->
-                <div class="space-y-4 pt-2 border-t border-slate-100">
-                    <label class="block text-xs font-semibold text-slate-700">Dataset Split Ratios:</label>
+                <div class="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Dataset Split Ratios:</label>
 
                     <!-- Train Ratio -->
                     <div>
-                        <div class="flex justify-between text-xs text-slate-600 mb-1">
-                            <span class="font-medium text-emerald-800">Train Split: <span x-text="Math.round(trainRatio * 100) + '%'"></span></span>
-                            <span class="font-mono text-slate-500" x-text="estimatedTrain() + ' sentences'"></span>
+                        <div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 mb-1">
+                            <span class="font-medium text-emerald-800 dark:text-emerald-400">Train Split: <span x-text="Math.round(trainRatio * 100) + '%'"></span></span>
+                            <span class="font-mono text-slate-500 dark:text-slate-400" x-text="estimatedTrain() + ' sentences'"></span>
                         </div>
                         <input type="range" name="train_ratio" min="0.5" max="0.9" step="0.05" x-model.number="trainRatio"
                                class="w-full accent-emerald-600">
@@ -61,9 +61,9 @@
 
                     <!-- Validation Ratio -->
                     <div>
-                        <div class="flex justify-between text-xs text-slate-600 mb-1">
-                            <span class="font-medium text-amber-800">Validation Split: <span x-text="Math.round(valRatio * 100) + '%'"></span></span>
-                            <span class="font-mono text-slate-500" x-text="estimatedVal() + ' sentences'"></span>
+                        <div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 mb-1">
+                            <span class="font-medium text-amber-800 dark:text-amber-400">Validation Split: <span x-text="Math.round(valRatio * 100) + '%'"></span></span>
+                            <span class="font-mono text-slate-500 dark:text-slate-400" x-text="estimatedVal() + ' sentences'"></span>
                         </div>
                         <input type="range" name="val_ratio" min="0.05" max="0.25" step="0.05" x-model.number="valRatio"
                                class="w-full accent-amber-500">
@@ -71,44 +71,44 @@
 
                     <!-- Test Ratio (Derived) -->
                     <div>
-                        <div class="flex justify-between text-xs text-slate-600 mb-1">
-                            <span class="font-medium text-indigo-800">Test Split: <span x-text="Math.round(testRatio() * 100) + '%'"></span></span>
-                            <span class="font-mono text-slate-500" x-text="estimatedTest() + ' sentences'"></span>
+                        <div class="flex justify-between text-xs text-slate-600 dark:text-slate-400 mb-1">
+                            <span class="font-medium text-indigo-800 dark:text-indigo-400">Test Split: <span x-text="Math.round(testRatio() * 100) + '%'"></span></span>
+                            <span class="font-mono text-slate-500 dark:text-slate-400" x-text="estimatedTest() + ' sentences'"></span>
                         </div>
-                        <div class="h-2 bg-indigo-100 rounded-full overflow-hidden">
+                        <div class="h-2 bg-indigo-100 dark:bg-indigo-950 rounded-full overflow-hidden">
                             <div :style="'width: ' + (testRatio() * 100) + '%'" class="h-full bg-indigo-600"></div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Advanced Options -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Deterministic Seed:</label>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Deterministic Seed:</label>
                         <input type="number" name="seed" value="42" required
-                               class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
-                        <span class="text-[11px] text-slate-400">Reproducible zero-leakage splits</span>
+                               class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
+                        <span class="text-[11px] text-slate-400 dark:text-slate-500">Reproducible zero-leakage splits</span>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Output Format:</label>
-                        <select name="format" x-model="exportFormat" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Output Format:</label>
+                        <select name="format" x-model="exportFormat" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                             <option value="jsonl">JSON Lines (.jsonl)</option>
                             <option value="txt">Plain Text — 1 Sentence/Line (.txt)</option>
                             <option value="csv">CSV Spreadsheet (.csv)</option>
                         </select>
-                        <span class="text-[11px] text-slate-400">Hugging Face, SentencePiece, or CSV</span>
+                        <span class="text-[11px] text-slate-400 dark:text-slate-500">Hugging Face, SentencePiece, or CSV</span>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Split Scope:</label>
-                        <select name="split" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Split Scope:</label>
+                        <select name="split" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                             <option value="all">Combined (Train + Val + Test)</option>
                             <option value="train">Train Split Only</option>
                             <option value="val">Validation Split Only</option>
                             <option value="test">Test Split Only</option>
                         </select>
-                        <span class="text-[11px] text-slate-400">Download single or merged partitions</span>
+                        <span class="text-[11px] text-slate-400 dark:text-slate-500">Download single or merged partitions</span>
                     </div>
                 </div>
 
@@ -116,7 +116,7 @@
                 <div class="flex items-center gap-2 pt-2">
                     <input type="checkbox" id="persist_splits" name="persist_splits" value="true" checked
                            class="rounded text-brand-600 focus:ring-brand-500">
-                    <label for="persist_splits" class="text-xs text-slate-700">
+                    <label for="persist_splits" class="text-xs text-slate-700 dark:text-slate-300">
                         Persist split assignments (<code>train</code>/<code>val</code>/<code>test</code>) into database for record keeping
                     </label>
                 </div>
@@ -135,14 +135,14 @@
         <div class="space-y-6">
             
             <!-- Visual Partition Bar -->
-            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs space-y-4">
-                <h3 class="text-sm font-bold text-slate-900">Partition Preview</h3>
-                <div class="h-4 w-full bg-slate-100 rounded-lg overflow-hidden flex shadow-inner">
+            <div class="bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Partition Preview</h3>
+                <div class="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden flex shadow-inner">
                     <div :style="'width: ' + (trainRatio * 100) + '%'" class="bg-emerald-500 transition-all" title="Train"></div>
                     <div :style="'width: ' + (valRatio * 100) + '%'" class="bg-amber-400 transition-all" title="Val"></div>
                     <div :style="'width: ' + (testRatio() * 100) + '%'" class="bg-indigo-500 transition-all" title="Test"></div>
                 </div>
-                <div class="text-xs space-y-1 text-slate-600">
+                <div class="text-xs space-y-1 text-slate-600 dark:text-slate-300">
                     <div class="flex justify-between">
                         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Train:</span>
                         <span class="font-mono font-bold" x-text="estimatedTrain()"></span>

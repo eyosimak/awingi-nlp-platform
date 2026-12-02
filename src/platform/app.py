@@ -179,15 +179,21 @@ h1 {{ color: #ef4444; }}
                 content=f"""<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Access Restricted — Awingi NLP</title>
+<script>try{{if(localStorage.getItem('awingi_theme')==='dark')document.documentElement.classList.add('dark');}}catch(e){{}}</script>
 <style>
 body {{ font-family: Inter, system-ui, sans-serif; background: #f8fafc; color: #0f172a; padding: 3rem 1rem; margin: 0; }}
 .card {{ max-width: 480px; margin: 2rem auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 2rem; text-align: center; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05); }}
 h1 {{ font-size: 1.25rem; margin: 0 0 0.5rem; color: #b91c1c; }}
 p {{ font-size: 0.875rem; color: #475569; margin: 0 0 1.5rem; }}
-.actions {{ display: flex; justify-content: center; gap: 0.75rem; }}
+.actions {{ display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap; }}
 a {{ font-size: 0.8rem; font-weight: 600; padding: 0.55rem 1rem; border-radius: 8px; text-decoration: none; }}
 .btn-primary {{ background: #059669; color: #fff; }}
 .btn-secondary {{ background: #f1f5f9; color: #334155; }}
+html.dark body {{ background: #0B0F17; color: #f1f5f9; }}
+html.dark .card {{ background: #111827; border-color: #1e293b; }}
+html.dark h1 {{ color: #fda4af; }}
+html.dark p {{ color: #94a3b8; }}
+html.dark .btn-secondary {{ background: #1e293b; color: #e2e8f0; }}
 </style></head>
 <body>
 <div class="card">

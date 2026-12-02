@@ -1,9 +1,25 @@
 <!DOCTYPE html>
-<html lang="en" class="min-h-full bg-slate-50">
+<html lang="en" class="min-h-full bg-slate-50 dark:bg-[#0B0F17]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{% endblock %} - Awingi NLP Platform — Injibara University</title>
+    <!-- Pre-paint theme engine: defaults to light mode unless explicitly toggled to dark -->
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('awingi_theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+            window.toggleAwingiTheme = function () {
+                var isDark = document.documentElement.classList.toggle('dark');
+                try { localStorage.setItem('awingi_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+                window.dispatchEvent(new CustomEvent('awingi:theme-changed', { detail: { dark: isDark } }));
+                return isDark;
+            };
+        })();
+    </script>
     <!-- Google Fonts: Inter & Noto Sans Ethiopic for Ge'ez script -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,6 +28,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     colors: {
@@ -38,78 +55,98 @@
     <link rel="stylesheet" href="/static/css/custom.css">
     {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-screen flex flex-col text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
+<body class="min-h-screen flex flex-col bg-slate-50 dark:bg-[#0B0F17] text-slate-800 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white transition-colors duration-150">
 
     <!-- Top Navigation Bar -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs" x-data="{ mobileMenuOpen: false }" @keydown.escape.window="mobileMenuOpen = false">
+    <header class="bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-xs"
+            x-data="{ mobileMenuOpen: false, isDark: document.documentElement.classList.contains('dark') }"
+            @awingi:theme-changed.window="isDark = $event.detail.dark"
+            @keydown.escape.window="mobileMenuOpen = false">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
             <div class="flex flex-nowrap justify-between min-h-16 py-2 items-center gap-2">
                 <!-- Brand / Logo -->
-                <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
-                    <a href="/" class="flex items-center space-x-2.5 sm:space-x-3 group min-w-0">
-                        <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-lg bg-gradient-to-tr from-brand-700 to-brand-500 flex items-center justify-center text-white font-bold text-lg sm:text-xl shadow-md group-hover:scale-105 transition-transform">
+                <div class="flex items-center space-x-2 sm:space-x-3 min-w-0">
+                    <a href="/" class="flex items-center space-x-2 sm:space-x-3 group min-w-0">
+                        <div class="w-8 h-8 sm:w-10 sm:h-10 shrink-0 rounded-lg bg-gradient-to-tr from-brand-700 to-brand-500 flex items-center justify-center text-white font-bold text-base sm:text-xl shadow-md group-hover:scale-105 transition-transform">
                             A
                         </div>
                         <div class="min-w-0">
-                            <div class="text-sm sm:text-base font-bold text-slate-900 group-hover:text-brand-700 transition-colors flex items-center gap-1.5 truncate">
+                            <div class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-brand-700 dark:group-hover:text-emerald-400 transition-colors flex items-center gap-1.5 truncate">
                                 <span class="truncate">Awingi NLP</span>
-                                <span class="text-[11px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-normal shrink-0">v1.0</span>
+                                <span class="text-[11px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-normal shrink-0">v1.0</span>
                             </div>
-                            <div class="text-[11px] sm:text-xs text-slate-500 truncate">Injibara University &bull; Agaw Studies</div>
+                            <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate hidden min-[420px]:block">Injibara University &bull; Agaw Studies</div>
                         </div>
                     </a>
                 </div>
 
                 <!-- Desktop Navigation Links -->
                 <nav class="hidden md:flex items-center space-x-1" aria-label="Primary Navigation">
-                    <a href="/story" class="px-3 py-2 rounded-md text-sm font-medium {% if '/story' in request.url.path %}bg-amber-50 text-amber-900 border border-amber-200/60{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %} flex items-center space-x-1.5">
+                    <a href="/story" class="px-2.5 py-2 rounded-md text-sm font-medium {% if '/story' in request.url.path %}bg-amber-50 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-200/60 dark:border-amber-500/30{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} flex items-center space-x-1.5">
                         <span class="inline-block w-2 h-2 rounded-full bg-[#A6533D]"></span>
                         <span class="font-serif">The Agew Story</span>
-                        <span class="text-[10px] tracking-wider uppercase font-sans font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">New</span>
+                        <span class="text-[10px] tracking-wider uppercase font-sans font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">New</span>
                     </a>
-                    <a href="/" class="px-3 py-2 rounded-md text-sm font-medium {% if request.url.path == '/' %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                    <a href="/" class="px-2.5 py-2 rounded-md text-sm font-medium {% if request.url.path == '/' %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                         Dashboard
                     </a>
-                    <a href="/documents" class="px-3 py-2 rounded-md text-sm font-medium {% if '/documents' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                    <a href="/documents" class="px-2.5 py-2 rounded-md text-sm font-medium {% if '/documents' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                         Documents
                     </a>
-                    <a href="/ingest" class="px-3 py-2 rounded-md text-sm font-medium {% if '/ingest' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                    <a href="/ingest" class="px-2.5 py-2 rounded-md text-sm font-medium {% if '/ingest' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                         Add Data
                     </a>
-                    <a href="/agronomy" class="px-3 py-2 rounded-md text-sm font-medium {% if '/agronomy' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                    <a href="/agronomy" class="px-2.5 py-2 rounded-md text-sm font-medium {% if '/agronomy' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                         Agronomy QA
                     </a>
-                    <a href="/review" class="px-3 py-2 rounded-md text-sm font-medium {% if '/review' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                    <a href="/review" class="px-2.5 py-2 rounded-md text-sm font-medium {% if '/review' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                         Review Corpus
                     </a>
-                    <a href="/export" class="px-3 py-2 rounded-md text-sm font-medium {% if '/export' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                    <a href="/export" class="px-2.5 py-2 rounded-md text-sm font-medium {% if '/export' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                         Export Dataset
                     </a>
-                    <a href="/docs" class="px-3 py-2 rounded-md text-sm font-medium {% if '/docs' in request.url.path or '/redoc' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                    <a href="/docs" class="px-2.5 py-2 rounded-md text-sm font-medium {% if '/docs' in request.url.path or '/redoc' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                         API Docs
                     </a>
                     {% if user and user.role == 'admin' %}
-                    <a href="/admin/users" class="px-3 py-2 rounded-md text-sm font-medium {% if '/admin/users' in request.url.path %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                    <a href="/admin/users" class="px-2.5 py-2 rounded-md text-sm font-medium {% if '/admin/users' in request.url.path %}bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300{% else %}text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                         Users
                     </a>
                     {% endif %}
                 </nav>
 
-                <!-- User / Auth Profile & Mobile Menu Toggle -->
-                <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+                <!-- Theme Toggle, User / Auth Profile & Mobile Menu Toggle -->
+                <div class="flex flex-nowrap items-center space-x-1.5 sm:space-x-2.5 shrink-0">
+                    <!-- Dark Mode Toggle -->
+                    <button type="button"
+                            id="theme-toggle-btn"
+                            @click="isDark = window.toggleAwingiTheme()"
+                            :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+                            aria-label="Toggle dark mode"
+                            class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shrink-0">
+                        <!-- Sun (shown in dark mode) -->
+                        <svg x-show="isDark" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                        </svg>
+                        <!-- Moon (shown in light mode) -->
+                        <svg x-show="!isDark" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                        </svg>
+                    </button>
+
                     {% if user %}
-                    <div class="flex items-center space-x-2 sm:space-x-3 pl-2 sm:pl-3 border-l border-slate-200">
+                    <div class="flex items-center space-x-2 sm:space-x-3 pl-2 sm:pl-3 border-l border-slate-200 dark:border-slate-700">
                         <div class="text-right hidden sm:block">
-                            <div class="text-sm font-semibold text-slate-800">{{ user.username }}</div>
-                            <div class="text-xs text-slate-500 capitalize">{{ user.role }}</div>
+                            <div class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ user.username }}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 capitalize">{{ user.role }}</div>
                         </div>
-                        <a href="/auth/logout" class="whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors">
+                        <a href="/auth/logout" class="whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 transition-colors">
                             Logout
                         </a>
                     </div>
                     {% else %}
-                    <div class="flex flex-nowrap items-center space-x-1.5 sm:space-x-2">
-                        <a href="/auth/login" class="whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors">
+                    <div class="flex flex-nowrap items-center space-x-1 sm:space-x-2">
+                        <a href="/auth/login" class="whitespace-nowrap px-2 sm:px-3 py-1.5 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                             Log In
                         </a>
                         <a href="/auth/register" class="whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-medium text-white bg-brand-600 hover:bg-brand-700 transition-colors shadow-xs">
@@ -125,7 +162,7 @@
                         :aria-expanded="mobileMenuOpen.toString()"
                         aria-controls="mobile-navigation-drawer"
                         aria-label="Toggle navigation menu"
-                        class="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-colors"
+                        class="md:hidden inline-flex items-center justify-center p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-colors"
                     >
                         <svg x-show="!mobileMenuOpen" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
@@ -139,32 +176,32 @@
         </div>
 
         <!-- Mobile Always-Visible Quick Section Strip -->
-        <nav class="md:hidden border-t border-slate-100 bg-slate-50/90 backdrop-blur-xs" aria-label="Mobile Section Switcher">
+        <nav class="md:hidden border-t border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-xs" aria-label="Mobile Section Switcher">
             <div class="max-w-7xl mx-auto px-3 py-2 flex items-center space-x-1.5 overflow-x-auto no-scrollbar">
-                <a href="/story" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/story' in request.url.path %}bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} flex items-center space-x-1.5 transition-colors">
+                <a href="/story" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/story' in request.url.path %}bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40 shadow-2xs{% else %}bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %} flex items-center space-x-1.5 transition-colors">
                     <span class="inline-block w-2 h-2 rounded-full bg-[#A6533D]"></span>
                     <span class="font-serif font-semibold">The Agew Story</span>
-                    <span class="text-[9px] tracking-wider uppercase font-sans font-bold px-1.5 py-0.2 rounded-full bg-amber-200/80 text-amber-900">New</span>
+                    <span class="text-[9px] tracking-wider uppercase font-sans font-bold px-1.5 py-0.2 rounded-full bg-amber-200/80 dark:bg-amber-500/30 text-amber-900 dark:text-amber-200">New</span>
                 </a>
-                <a href="/" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if request.url.path == '/' %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
+                <a href="/" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if request.url.path == '/' %}bg-brand-600 text-white shadow-2xs{% else %}bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %} transition-colors">
                     Dashboard
                 </a>
-                <a href="/documents" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/documents' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
+                <a href="/documents" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/documents' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %} transition-colors">
                     Documents
                 </a>
-                <a href="/ingest" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/ingest' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
+                <a href="/ingest" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/ingest' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %} transition-colors">
                     Add Data
                 </a>
-                <a href="/agronomy" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/agronomy' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
+                <a href="/agronomy" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/agronomy' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %} transition-colors">
                     Agronomy QA
                 </a>
-                <a href="/review" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/review' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
+                <a href="/review" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/review' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %} transition-colors">
                     Review Corpus
                 </a>
-                <a href="/export" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/export' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100{% endif %} transition-colors">
+                <a href="/export" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium {% if '/export' in request.url.path %}bg-brand-600 text-white shadow-2xs{% else %}bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700{% endif %} transition-colors">
                     Export Dataset
                 </a>
-                <a href="/docs" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-700 border border-slate-200/80 hover:bg-slate-100 transition-colors">
+                <a href="/docs" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
                     API Docs
                 </a>
             </div>
@@ -180,59 +217,59 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 translate-y-0"
             x-transition:leave-end="opacity-0 -translate-y-2"
-            class="md:hidden border-t border-slate-200 bg-white shadow-lg"
+            class="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-lg"
             style="display: none;"
         >
             <div class="px-4 pt-3 pb-4 space-y-1.5">
                 {% if user %}
-                <div class="flex items-center justify-between px-3 py-2 mb-2 rounded-lg bg-slate-50 border border-slate-200/70 sm:hidden">
+                <div class="flex items-center justify-between px-3 py-2 mb-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 sm:hidden">
                     <div>
-                        <div class="text-sm font-semibold text-slate-800">{{ user.username }}</div>
-                        <div class="text-xs text-slate-500 capitalize">{{ user.role }}</div>
+                        <div class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ user.username }}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 capitalize">{{ user.role }}</div>
                     </div>
-                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Active Session</span>
+                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300">Active Session</span>
                 </div>
                 {% endif %}
 
-                <a href="/story" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/story' in request.url.path %}bg-amber-50 text-amber-900 border border-amber-200/80{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                <a href="/story" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/story' in request.url.path %}bg-amber-50 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-200/80 dark:border-amber-500/30{% else %}text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                     <span class="flex items-center space-x-2.5">
                         <span class="w-2.5 h-2.5 rounded-full bg-[#A6533D]"></span>
                         <span class="font-serif font-semibold">The Agew Story</span>
                     </span>
-                    <span class="text-[10px] tracking-wider uppercase font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Cultural Monograph</span>
+                    <span class="text-[10px] tracking-wider uppercase font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200">Cultural Monograph</span>
                 </a>
-                <a href="/" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if request.url.path == '/' %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                <a href="/" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if request.url.path == '/' %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                     <span>Dashboard</span>
-                    <span class="text-xs text-slate-400">Overview &amp; Metrics</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Overview &amp; Metrics</span>
                 </a>
-                <a href="/documents" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/documents' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                <a href="/documents" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/documents' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                     <span>Documents</span>
-                    <span class="text-xs text-slate-400">Source Catalog</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Source Catalog</span>
                 </a>
-                <a href="/ingest" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/ingest' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                <a href="/ingest" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/ingest' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                     <span>Add Data</span>
-                    <span class="text-xs text-slate-400">Ingest Sentences &amp; JSON</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Ingest Sentences &amp; JSON</span>
                 </a>
-                <a href="/agronomy" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/agronomy' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                <a href="/agronomy" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/agronomy' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                     <span>Agronomy QA</span>
-                    <span class="text-xs text-slate-400">Fact Sheets &amp; RAG</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Fact Sheets &amp; RAG</span>
                 </a>
-                <a href="/review" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/review' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                <a href="/review" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/review' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                     <span>Review Corpus</span>
-                    <span class="text-xs text-slate-400">Linguistic QA Queue</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Linguistic QA Queue</span>
                 </a>
-                <a href="/export" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/export' in request.url.path %}bg-brand-50 text-brand-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                <a href="/export" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/export' in request.url.path %}bg-brand-50 dark:bg-emerald-500/15 text-brand-700 dark:text-emerald-300{% else %}text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                     <span>Export Dataset</span>
-                    <span class="text-xs text-slate-400">Train / Val / Test Splits</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Train / Val / Test Splits</span>
                 </a>
-                <a href="/docs" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100">
+                <a href="/docs" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <span>API Docs</span>
-                    <span class="text-xs text-slate-400">OpenAPI Specification</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">OpenAPI Specification</span>
                 </a>
                 {% if user and user.role == 'admin' %}
-                <a href="/admin/users" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/admin/users' in request.url.path %}bg-indigo-50 text-indigo-700{% else %}text-slate-700 hover:bg-slate-100{% endif %}">
+                <a href="/admin/users" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium {% if '/admin/users' in request.url.path %}bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300{% else %}text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
                     <span>Users &amp; Roles</span>
-                    <span class="text-xs text-slate-400">Promote Reviewers</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Promote Reviewers</span>
                 </a>
                 {% endif %}
             </div>
@@ -247,33 +284,33 @@
     {% endblock %}
 
     <!-- Mobile Bottom Tab Bar -->
-    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg mobile-safe-bottom" aria-label="Mobile Bottom Navigation">
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-lg mobile-safe-bottom" aria-label="Mobile Bottom Navigation">
         <div class="grid grid-cols-5 h-16 max-w-md mx-auto px-1">
-            <a href="/story" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if '/story' in request.url.path %}text-[#A6533D] font-semibold{% else %}text-slate-500 hover:text-slate-900{% endif %}">
+            <a href="/story" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if '/story' in request.url.path %}text-[#A6533D] font-semibold{% else %}text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white{% endif %}">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                 </svg>
                 <span>Story</span>
             </a>
-            <a href="/" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if request.url.path == '/' %}text-brand-700 font-semibold{% else %}text-slate-500 hover:text-slate-900{% endif %}">
+            <a href="/" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if request.url.path == '/' %}text-brand-700 dark:text-emerald-400 font-semibold{% else %}text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white{% endif %}">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                 </svg>
                 <span>Dashboard</span>
             </a>
-            <a href="/documents" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if '/documents' in request.url.path %}text-brand-700 font-semibold{% else %}text-slate-500 hover:text-slate-900{% endif %}">
+            <a href="/documents" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if '/documents' in request.url.path %}text-brand-700 dark:text-emerald-400 font-semibold{% else %}text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white{% endif %}">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                 </svg>
                 <span>Documents</span>
             </a>
-            <a href="/ingest" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if '/ingest' in request.url.path %}text-brand-700 font-semibold{% else %}text-slate-500 hover:text-slate-900{% endif %}">
+            <a href="/ingest" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if '/ingest' in request.url.path %}text-brand-700 dark:text-emerald-400 font-semibold{% else %}text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white{% endif %}">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v16m8-8H4"/>
                 </svg>
                 <span>Add Data</span>
             </a>
-            <a href="/review" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if '/review' in request.url.path %}text-brand-700 font-semibold{% else %}text-slate-500 hover:text-slate-900{% endif %}">
+            <a href="/review" class="flex flex-col items-center justify-center space-y-1 text-[11px] font-medium {% if '/review' in request.url.path %}text-brand-700 dark:text-emerald-400 font-semibold{% else %}text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white{% endif %}">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
@@ -283,10 +320,10 @@
     </nav>
 
     <!-- Footer -->
-    <footer class="bg-white border-t border-slate-200 py-6 mt-12 pb-24 md:pb-6">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center text-xs text-slate-500 space-y-2 md:space-y-0 text-center md:text-left">
+    <footer class="bg-white dark:bg-[#111827] border-t border-slate-200 dark:border-slate-800 py-6 mt-12 pb-24 md:pb-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center text-xs text-slate-500 dark:text-slate-400 space-y-2 md:space-y-0 text-center md:text-left">
             <div>
-                &copy; {{ current_year if current_year else '2025' }} <strong>Awingi NLP Project</strong> &bull; Injibara University Department of Computer Science &amp; Department of Agaw Studies
+                &copy; {{ current_year if current_year else '2025' }} <strong class="text-slate-700 dark:text-slate-200">Awingi NLP Project</strong> &bull; Injibara University Department of Computer Science &amp; Department of Agaw Studies
             </div>
             <div>
                 Empowering Central Agaw (Awiya) Language Digital Heritage &bull; Open Source NLP Framework

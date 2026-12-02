@@ -6,26 +6,26 @@
 <div class="space-y-8" x-data="{ tab: 'manual' }">
 
     <!-- Header -->
-    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
-        <h1 class="text-xl font-bold text-slate-900">Add Real Corpus Data</h1>
-        <p class="text-xs text-slate-500 mt-1">
+    <div class="bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-slate-100">Add Real Corpus Data</h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Ingest authentic Awingi literature, textbooks, and agricultural texts into the platform for linguistic validation and dataset curation.
         </p>
 
         <!-- Mode Tabs -->
-        <div class="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        <div class="mt-6 flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
             <button type="button" @click="tab = 'manual'"
-                    :class="tab === 'manual' ? 'bg-brand-600 text-white font-semibold' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                    :class="tab === 'manual' ? 'bg-brand-600 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
                     class="px-4 py-2 rounded-lg text-xs transition-colors">
                 Direct Text Ingestion
             </button>
             <button type="button" @click="tab = 'upload'"
-                    :class="tab === 'upload' ? 'bg-brand-600 text-white font-semibold' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                    :class="tab === 'upload' ? 'bg-brand-600 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
                     class="px-4 py-2 rounded-lg text-xs transition-colors">
                 Upload Pipeline Batch JSON
             </button>
             <button type="button" @click="tab = 'pdf'"
-                    :class="tab === 'pdf' ? 'bg-brand-600 text-white font-semibold' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                    :class="tab === 'pdf' ? 'bg-brand-600 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
                     class="px-4 py-2 rounded-lg text-xs transition-colors">
                 Upload Textbook (.pdf, .docx, .doc)
             </button>
@@ -33,41 +33,41 @@
     </div>
 
     {% if message %}
-        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+        <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-medium">
             {{ message }}
         </div>
     {% endif %}
 
     {% if error %}
-        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+        <div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300 text-xs font-medium">
             {{ error }}
         </div>
     {% endif %}
 
     <!-- Tab 1: Direct Text Entry Form -->
-    <div x-show="tab === 'manual'" class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs space-y-6">
+    <div x-show="tab === 'manual'" class="bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-6">
         <div>
-            <h2 class="text-base font-bold text-slate-900">Direct Sentence Ingestion</h2>
-            <p class="text-xs text-slate-500">Paste real Awingi text directly from textbooks, articles, or questionnaires.</p>
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Direct Sentence Ingestion</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Paste real Awingi text directly from textbooks, articles, or questionnaires.</p>
         </div>
 
         <form action="/ingest/manual" method="POST" class="space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Source Filename / Identifier:</label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Source Filename / Identifier:</label>
                     <input type="text" name="source_filename" required placeholder="e.g. grade3_unit1.docx"
-                           class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                           class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Document Title (Optional):</label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Document Title (Optional):</label>
                     <input type="text" name="title" placeholder="e.g. Awi Agawxi Grade 3 Reading Primer"
-                           class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                           class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Document Category:</label>
-                    <select name="doc_type" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Document Category:</label>
+                    <select name="doc_type" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                         <option value="textbook">Textbook</option>
                         <option value="literature">Literature</option>
                         <option value="agriculture">Agriculture</option>
@@ -81,8 +81,8 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Semantic Domain:</label>
-                    <select name="domain" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Semantic Domain:</label>
+                    <select name="domain" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                         <option value="general">General</option>
                         <option value="agriculture">Agriculture</option>
                         <option value="education">Education</option>
@@ -91,8 +91,8 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Orthography Script:</label>
-                    <select name="orthography_standard" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Orthography Script:</label>
+                    <select name="orthography_standard" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                         <option value="geez_official" selected>Ge'ez Script (Ethiopic) — Standard</option>
                         <option value="latin_official">Latin Script — Grade 1–8 Primary Variant</option>
                     </select>
@@ -101,12 +101,12 @@
 
             <div>
                 <div class="flex justify-between items-center mb-1">
-                    <label class="block text-xs font-semibold text-slate-700">Awingi Sentences (One per line):</label>
-                    <span class="text-[11px] text-slate-400">Ge'ez (Ethiopic) or Latin script &bull; Blank lines ignored</span>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Awingi Sentences (One per line):</label>
+                    <span class="text-[11px] text-slate-400 dark:text-slate-500">Ge'ez (Ethiopic) or Latin script &bull; Blank lines ignored</span>
                 </div>
                 <textarea name="text_content" rows="10" required
                           placeholder="Paste authentic Awingi sentences here in Ge'ez or Latin script...&#10;Example (Ge'ez):&#10;አዊ አገውኺ ቁትርስ።&#10;ድንኽዋ ክዳ አገውኺ።&#10;አንባጘ ብስታ አንትርስ።&#10;&#10;Example (Latin):&#10;Awi agawxi qutɨrsɨ.&#10;Dɨnxɨwa kɨda agawxi."
-                          class="w-full text-sm font-medium rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 p-3 awingi-text bg-slate-50"></textarea>
+                          class="w-full text-sm font-medium rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 p-3 awingi-text bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"></textarea>
             </div>
 
             <button type="submit" class="py-2.5 px-6 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-xs transition-colors">
@@ -116,20 +116,20 @@
     </div>
 
     <!-- Tab 2: Upload Pipeline Batch JSON -->
-    <div x-show="tab === 'upload'" x-cloak class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs space-y-6">
+    <div x-show="tab === 'upload'" x-cloak class="bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-6">
         <div>
-            <h2 class="text-base font-bold text-slate-900">Upload Extraction Batch JSON</h2>
-            <p class="text-xs text-slate-500">Upload a JSON batch file conforming to the shared IngestionBatch schema from Computer 2.</p>
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Upload Extraction Batch JSON</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Upload a JSON batch file conforming to the shared IngestionBatch schema from Computer 2.</p>
         </div>
 
         <form action="/ingest/upload" method="POST" enctype="multipart/form-data" class="space-y-4">
-            <div class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center bg-slate-50 hover:bg-slate-100 transition-colors">
+            <div class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-8 text-center bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors">
                 <input type="file" name="file" accept=".json" required id="batchFile" class="hidden" onchange="document.getElementById('fileName').textContent = this.files[0]?.name || ''">
                 <label for="batchFile" class="cursor-pointer">
-                    <div class="text-sm font-semibold text-brand-700 hover:text-brand-800">Click to choose a JSON batch file</div>
-                    <p class="text-xs text-slate-500 mt-1">Must validate against IngestionBatch schema</p>
+                    <div class="text-sm font-semibold text-brand-700 dark:text-emerald-400 hover:text-brand-800 dark:hover:text-emerald-300">Click to choose a JSON batch file</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Must validate against IngestionBatch schema</p>
                 </label>
-                <div id="fileName" class="mt-3 text-xs font-mono font-bold text-slate-800"></div>
+                <div id="fileName" class="mt-3 text-xs font-mono font-bold text-slate-800 dark:text-slate-100"></div>
             </div>
 
             <button type="submit" class="py-2.5 px-6 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-xs transition-colors">
@@ -140,15 +140,15 @@
 
     <!-- Tab 3: Client-Side Document Ingestion (.pdf, .docx, .doc) -->
     <div x-show="tab === 'pdf'" x-cloak x-data="pdfIngestionWidget()" class="space-y-6">
-        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs space-y-6">
+        <div class="bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
-                    <h2 class="text-base font-bold text-slate-900">Digital Document Ingestion (.pdf, .docx, .doc — Client-Side)</h2>
-                    <p class="text-xs text-slate-500">
+                    <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Digital Document Ingestion (.pdf, .docx, .doc — Client-Side)</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
                         Extracts Ge'ez script locally in your browser from PDF or Word (.docx / .doc) textbooks, filters English front-matter, segments on <code>።</code>, checks duplicates, and submits in size-safe chunks.
                     </p>
                 </div>
-                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold shrink-0">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold shrink-0">
                     Ge'ez Script &bull; Bypasses 4.5 MB Limit
                 </span>
             </div>
@@ -157,38 +157,38 @@
             <div @dragover.prevent="dragOver = true"
                  @dragleave.prevent="dragOver = false"
                  @drop.prevent="handleDrop($event)"
-                 :class="dragOver ? 'border-brand-500 bg-brand-50/40' : 'border-slate-300 bg-slate-50 hover:bg-slate-100'"
+                 :class="dragOver ? 'border-brand-500 bg-brand-50/40 dark:bg-emerald-950/30' : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-900'"
                  class="border-2 border-dashed rounded-xl p-6 text-center transition-colors">
                 <input type="file" accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" id="pdfUploadInput" class="hidden" @change="handleFileSelect($event)">
                 <label for="pdfUploadInput" class="cursor-pointer block">
-                    <div class="text-sm font-semibold text-brand-700 hover:text-brand-800">
+                    <div class="text-sm font-semibold text-brand-700 dark:text-emerald-400 hover:text-brand-800 dark:hover:text-emerald-300">
                         Click or drop an Institute of Agaw Studies .pdf, .docx, or .doc file here
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                         Processed locally on your device &mdash; no large document binary is uploaded to the server
                     </p>
                 </label>
-                <div x-show="selectedFile" class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-800">
+                <div x-show="selectedFile" class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-100">
                     <span x-text="selectedFile ? selectedFile.name : ''"></span>
-                    <span class="text-slate-400" x-text="selectedFile ? '(' + (selectedFile.size / (1024 * 1024)).toFixed(2) + ' MB)' : ''"></span>
+                    <span class="text-slate-400 dark:text-slate-500" x-text="selectedFile ? '(' + (selectedFile.size / (1024 * 1024)).toFixed(2) + ' MB)' : ''"></span>
                 </div>
             </div>
 
             <!-- Document Metadata & Extraction Parameters -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Source Filename (source_doc):</label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Source Filename (source_doc):</label>
                     <input type="text" x-model="sourceFilename" placeholder="e.g. grade4_awingi_reader.pdf"
-                           class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                           class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Document Title:</label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Document Title:</label>
                     <input type="text" x-model="title" placeholder="e.g. Awi Agawxi Grade 4 Textbook"
-                           class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                           class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Document Category:</label>
-                    <select x-model="docType" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Document Category:</label>
+                    <select x-model="docType" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3">
                         <option value="textbook">Textbook</option>
                         <option value="literature">Literature</option>
                         <option value="agriculture">Agriculture</option>
@@ -239,18 +239,18 @@
                 </div>
             </div>
 
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div class="flex flex-col sm:flex-row sm:items-center gap-6 flex-1">
                     <div class="flex-1 max-w-xs">
                         <div class="flex justify-between text-xs mb-1">
-                            <span class="font-semibold text-slate-700">Ge'ez Script Filter Threshold:</span>
-                            <span class="font-mono font-bold text-brand-700" x-text="minEthiopicPct + '%'"></span>
+                            <span class="font-semibold text-slate-700 dark:text-slate-300">Ge'ez Script Filter Threshold:</span>
+                            <span class="font-mono font-bold text-brand-700 dark:text-emerald-400" x-text="minEthiopicPct + '%'"></span>
                         </div>
                         <input type="range" min="40" max="95" step="5" x-model.number="minEthiopicPct"
                                class="w-full accent-brand-600 cursor-pointer">
                     </div>
-                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer">
-                        <input type="checkbox" x-model="cleanPunctuation" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
+                        <input type="checkbox" x-model="cleanPunctuation" class="rounded border-slate-300 dark:border-slate-700 text-brand-600 focus:ring-brand-500">
                         <span>Strip unnecessary punctuation &amp; list numbers</span>
                     </label>
                 </div>
@@ -267,27 +267,27 @@
 
             <!-- Progress Bar -->
             <div x-show="busy || progressPercent > 0" class="space-y-1.5">
-                <div class="flex justify-between items-center text-xs text-slate-600 font-medium gap-3">
+                <div class="flex justify-between items-center text-xs text-slate-600 dark:text-slate-300 font-medium gap-3">
                     <span x-text="progressMessage"></span>
                     <div class="flex items-center gap-2 shrink-0">
                         <span class="font-mono" x-text="progressPercent + '%'"></span>
                         <button type="button" x-show="busy" @click="cancelOperation()"
-                                class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold">
+                                class="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-[11px] font-semibold">
                             Cancel
                         </button>
                     </div>
                 </div>
-                <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                     <div class="bg-brand-600 h-2 transition-all duration-200" :style="'width: ' + progressPercent + '%'"></div>
                 </div>
             </div>
 
             <!-- Error Banner -->
-            <div x-show="pdfError" class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium" x-text="pdfError"></div>
+            <div x-show="pdfError" class="p-4 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300 text-xs font-medium" x-text="pdfError"></div>
 
             <!-- Scanned / Legacy Font Warning -->
             <div x-show="summary && summary.scannedOrLegacyWarning"
-                 class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
+                 class="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs space-y-1">
                 <div class="font-bold">Low or Zero Unicode Ge'ez Text Detected</div>
                 <p>
                     This file yielded very few Unicode Ethiopic characters (<span class="font-mono" x-text="summary ? summary.totalEthiopicLetters : 0"></span> letters).
@@ -297,7 +297,7 @@
 
             <!-- Upload Success Banner -->
             <div x-show="submitSuccess"
-                 class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                 class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                     <div class="font-bold">Document Batch Saved to Corpus</div>
                     <p class="mt-0.5">
@@ -309,7 +309,7 @@
                     <a href="/review?status=pending" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition-colors">
                         Open Review Queue
                     </a>
-                    <a href="/documents" class="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-semibold text-xs transition-colors">
+                    <a href="/documents" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-slate-700 font-semibold text-xs transition-colors">
                         View Documents
                     </a>
                 </div>
@@ -317,27 +317,27 @@
         </div>
 
         <!-- Dry-Run Preview Panel -->
-        <div x-show="summary !== null" class="bg-white p-6 rounded-xl border border-slate-200 shadow-2xs space-y-5">
+        <div x-show="summary !== null" class="bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <h3 class="text-base font-bold text-slate-900">Dry-Run Extraction Preview</h3>
-                    <p class="text-xs text-slate-500">
+                    <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Dry-Run Extraction Preview</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
                         Inspect extracted sentences, drop noisy rows, export JSON, or commit ready rows to PostgreSQL.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer mr-2">
-                        <input type="checkbox" x-model="hideDuplicates" @change="previewPage = 1" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer mr-2">
+                        <input type="checkbox" x-model="hideDuplicates" @change="previewPage = 1" class="rounded border-slate-300 dark:border-slate-700 text-brand-600 focus:ring-brand-500">
                         <span>Hide duplicates</span>
                     </label>
-                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer mr-2" title="Preserves all text safely in Review Flagged tab instead of discarding potential loanwords">
-                        <input type="checkbox" x-model="autoFlagAmharic" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer mr-2" title="Preserves all text safely in Review Flagged tab instead of discarding potential loanwords">
+                        <input type="checkbox" x-model="autoFlagAmharic" class="rounded border-slate-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500">
                         <span>Auto-flag suspected Amharic (<span class="font-mono" x-text="(summary?.suspectAmharicCount ?? 0) + (summary?.mixedLanguageCount ?? 0)"></span>)</span>
                     </label>
                     <button type="button"
                             @click="downloadJson()"
                             :disabled="candidates.length === 0"
-                            class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors">
+                            class="px-3.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors">
                         Download JSON Batch
                     </button>
                     <button type="button"
@@ -352,39 +352,39 @@
 
             <!-- Summary Metrics -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                    <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pages Processed</div>
-                    <div class="text-xl font-bold text-slate-900 font-mono mt-1">
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pages Processed</div>
+                    <div class="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono mt-1">
                         <span x-text="summary?.processedPages ?? 0"></span>
-                        <span class="text-xs text-slate-400 font-normal">/ <span x-text="summary?.totalPdfPages ?? 0"></span></span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500 font-normal">/ <span x-text="summary?.totalPdfPages ?? 0"></span></span>
                     </div>
                 </div>
-                <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
-                    <div class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Ready Sentences</div>
-                    <div class="text-xl font-bold text-emerald-900 font-mono mt-1" x-text="readyCount"></div>
-                    <div class="text-[11px] text-emerald-700 mt-0.5">
+                <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30">
+                    <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">Ready Sentences</div>
+                    <div class="text-xl font-bold text-emerald-900 dark:text-emerald-200 font-mono mt-1" x-text="readyCount"></div>
+                    <div class="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
                         avg <span class="font-mono font-semibold" x-text="summary?.avgWordsPerSentence ?? 0"></span>w &bull; <span x-text="candidates.length"></span> total
                     </div>
                 </div>
-                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                    <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">English / Noise Filtered</div>
-                    <div class="text-xl font-bold text-slate-900 font-mono mt-1" x-text="summary?.filteredNonGeezCount ?? 0"></div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">+<span x-text="summary?.strippedHeadersFootersCount ?? 0"></span> headers/footers stripped</div>
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">English / Noise Filtered</div>
+                    <div class="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono mt-1" x-text="summary?.filteredNonGeezCount ?? 0"></div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">+<span x-text="summary?.strippedHeadersFootersCount ?? 0"></span> headers/footers stripped</div>
                 </div>
-                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200">
-                    <div class="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">Duplicates Skipped</div>
-                    <div class="text-xl font-bold text-amber-900 font-mono mt-1" x-text="summary?.totalDuplicatesSkipped ?? 0"></div>
-                    <div class="text-[11px] text-amber-700 mt-0.5">
+                <div class="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30">
+                    <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 uppercase tracking-wider">Duplicates Skipped</div>
+                    <div class="text-xl font-bold text-amber-900 dark:text-amber-200 font-mono mt-1" x-text="summary?.totalDuplicatesSkipped ?? 0"></div>
+                    <div class="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">
                         <span x-text="summary?.inPdfDuplicatesSkipped ?? 0"></span> in-PDF &bull; <span x-text="summary?.dbDuplicatesSkipped ?? 0"></span> in DB
                     </div>
                 </div>
             </div>
 
             <!-- Scrollable Paginated Table -->
-            <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 <div class="max-h-[460px] overflow-y-auto">
-                    <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 font-semibold uppercase tracking-wider sticky top-0 z-10">
+                    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider sticky top-0 z-10">
                             <tr>
                                 <th class="py-3 px-4 w-12">#</th>
                                 <th class="py-3 px-4">Extracted Awingi Sentence (Ge'ez)</th>
@@ -393,48 +393,48 @@
                                 <th class="py-3 px-4 w-24 text-right">Action</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 bg-white">
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-[#111827]">
                             <template x-for="(row, idx) in pagedRows" :key="row.id">
-                                <tr :class="row.isDuplicate ? 'bg-amber-50/40 text-slate-500' : 'hover:bg-slate-50'">
-                                    <td class="py-3 px-4 font-mono text-slate-400" x-text="(previewPage - 1) * pageSize + idx + 1"></td>
-                                    <td class="py-3 px-4 text-sm awingi-text text-slate-900" x-text="row.normalizedText"></td>
-                                    <td class="py-3 px-4 text-center font-mono text-slate-600">
+                                <tr :class="row.isDuplicate ? 'bg-amber-50/40 dark:bg-amber-950/20 text-slate-500 dark:text-slate-400' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'">
+                                    <td class="py-3 px-4 font-mono text-slate-400 dark:text-slate-500" x-text="(previewPage - 1) * pageSize + idx + 1"></td>
+                                    <td class="py-3 px-4 text-sm awingi-text text-slate-900 dark:text-slate-100" x-text="row.normalizedText"></td>
+                                    <td class="py-3 px-4 text-center font-mono text-slate-600 dark:text-slate-300">
                                         <span x-text="row.wordCount"></span>w / <span x-text="row.charCount"></span>c
                                     </td>
                                     <td class="py-3 px-4 text-center">
                                         <div class="flex flex-col items-center gap-1">
                                             <span x-show="!row.isDuplicate && row.languageClassification !== 'suspect_amharic' && row.languageClassification !== 'mixed_example'"
-                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300">
                                                 Pending Ready
                                             </span>
                                             <span x-show="!row.isDuplicate && row.languageClassification === 'suspect_amharic'"
                                                   :title="'Amharic markers detected: ' + (row.amharicMarkers || []).join(', ')"
-                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-200">
+                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
                                                 Possible Amharic
                                             </span>
                                             <span x-show="!row.isDuplicate && row.languageClassification === 'mixed_example'"
                                                   :title="'Awingi fidels + Amharic markers: ' + (row.amharicMarkers || []).join(', ')"
-                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-900 border border-sky-200">
+                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 dark:bg-sky-500/20 text-sky-900 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">
                                                 Mixed Gloss
                                             </span>
-                                            <span x-show="row.isDuplicate && row.duplicateSource === 'in_pdf'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                                            <span x-show="row.isDuplicate && row.duplicateSource === 'in_pdf'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
                                                 Dup (In-PDF)
                                             </span>
-                                            <span x-show="row.isDuplicate && row.duplicateSource === 'database'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                                            <span x-show="row.isDuplicate && row.duplicateSource === 'database'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
                                                 Dup (In Corpus)
                                             </span>
                                         </div>
                                     </td>
                                     <td class="py-3 px-4 text-right">
                                         <button type="button" @click="removeRow(row.id)"
-                                                class="px-2 py-1 rounded text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors">
+                                                class="px-2 py-1 rounded text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 transition-colors">
                                             Remove
                                         </button>
                                     </td>
                                 </tr>
                             </template>
                             <tr x-show="filteredRows.length === 0">
-                                <td colspan="5" class="py-10 text-center text-slate-400">
+                                <td colspan="5" class="py-10 text-center text-slate-400 dark:text-slate-500">
                                     No sentences match the current filter settings.
                                 </td>
                             </tr>
@@ -443,7 +443,7 @@
                 </div>
 
                 <!-- Pagination Bar -->
-                <div class="bg-slate-50 border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-600">
+                <div class="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                     <div>
                         Showing page <span class="font-mono font-bold" x-text="previewPage"></span> of
                         <span class="font-mono font-bold" x-text="totalPreviewPages"></span>
@@ -451,11 +451,11 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" @click="if (previewPage > 1) previewPage--" :disabled="previewPage <= 1"
-                                class="px-3 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">
+                                class="px-3 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40">
                             Previous
                         </button>
                         <button type="button" @click="if (previewPage < totalPreviewPages) previewPage++" :disabled="previewPage >= totalPreviewPages"
-                                class="px-3 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">
+                                class="px-3 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40">
                             Next
                         </button>
                     </div>

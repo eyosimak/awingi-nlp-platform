@@ -6,51 +6,52 @@
 <div class="space-y-6" x-data="reviewApp()">
 
     <!-- Header & Action Summary -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-2xs">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white dark:bg-[#111827] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
         <div>
-            <h1 class="text-xl font-bold text-slate-900">
+            <h1 class="text-xl font-bold text-slate-900 dark:text-slate-100">
                 Awingi Corpus Review &amp; Linguistic QA
             </h1>
-            <p class="text-xs text-slate-500 mt-1">
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Spot-check, approve, flag, or correct extracted sentences before downstream tokenizer training.
             </p>
         </div>
-        <div class="flex items-center gap-3">
-            <span class="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
-                {{ counts.approved }} Approved
+        <div class="flex flex-wrap items-center gap-3">
+            <span class="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-semibold">
+                <span x-text="counts.approved">{{ counts.approved }}</span> Approved
             </span>
-            <span class="text-xs px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
-                {{ counts.pending }} Pending Review
+            <span class="text-xs px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-semibold">
+                <span x-text="counts.pending">{{ counts.pending }}</span> Pending Review
             </span>
-            <span class="text-xs px-3 py-1.5 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 font-semibold">
-                {{ counts.flagged }} Flagged
+            <span class="text-xs px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 font-semibold">
+                <span x-text="counts.flagged">{{ counts.flagged }}</span> Flagged
             </span>
             {% if sentences %}
-                <form method="POST" action="/review/batch-approve" @submit="if (!confirm('Approve all pending sentences on this page?')) { $event.preventDefault(); } else { batchApproving = true; }">
+                <form method="POST" action="/review/batch-approve" @submit="if (!confirm('Approve all pending sentences remaining on this page?')) { $event.preventDefault(); } else { batchApproving = true; }">
                     <input type="hidden" name="return_url" value="{{ request.url }}">
-                    <input type="hidden" name="sentence_ids" value="{% for sent in sentences %}{% if sent.status == 'pending' %}{{ sent.id }},{% endif %}{% endfor %}">
+                    <input type="hidden" name="sentence_ids" :value="pendingVisibleIds()">
                     <button type="submit" :disabled="batchApproving" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-semibold transition-colors flex items-center gap-1 shadow-xs">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
                         <span x-text="batchApproving ? 'Approving...' : 'Approve Page'">Approve Page</span>
                     </button>
                 </form>
             {% endif %}
-            <a href="/ingest" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold transition-colors">
+            <a href="/ingest" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-semibold transition-colors">
                 + Add Data
             </a>
         </div>
     </div>
 
     <!-- Filter Toolbar -->
-    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-4">
+    <div class="bg-white dark:bg-[#111827] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
         <!-- Status Tabs -->
-        <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
-            <span class="text-xs font-semibold text-slate-400 mr-2 uppercase tracking-wider">Status:</span>
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <span class="text-xs font-semibold text-slate-400 dark:text-slate-500 mr-2 uppercase tracking-wider">Status:</span>
             {% for st in ['pending', 'approved', 'flagged', 'rejected', 'all'] %}
                 <a href="/review?status={{ st }}&domain={{ domain_filter|urlencode }}&document_id={{ (document_filter or 'all')|urlencode }}{% if batch_filter %}&batch_id={{ batch_filter|urlencode }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}"
-                   class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all {% if status_filter == st %}bg-brand-600 text-white shadow-xs{% else %}text-slate-600 hover:bg-slate-100 hover:text-slate-900{% endif %}">
+                   class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all {% if status_filter == st %}bg-brand-600 text-white shadow-xs{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white{% endif %}">
                     {{ st|capitalize }}
-                    <span class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full {% if status_filter == st %}bg-white/20 text-white{% else %}bg-slate-200 text-slate-700{% endif %}">
+                    <span class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full {% if status_filter == st %}bg-white/20 text-white{% else %}bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %}"
+                          x-text="counts['{{ st }}']">
                         {{ counts[st] }}
                     </span>
                 </a>
@@ -66,7 +67,7 @@
 
             <!-- Domain Select -->
             <div class="w-full sm:w-44">
-                <select name="domain" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                <select name="domain" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2 px-3">
                     <option value="all" {% if domain_filter == 'all' %}selected{% endif %}>All Domains</option>
                     {% for d in domains %}
                         <option value="{{ d }}" {% if domain_filter == d %}selected{% endif %}>{{ d|capitalize }}</option>
@@ -76,7 +77,7 @@
 
             <!-- Source Document Select -->
             <div class="w-full sm:w-56">
-                <select name="document_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3">
+                <select name="document_id" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2 px-3">
                     <option value="all" {% if document_filter == 'all' %}selected{% endif %}>All Source Documents</option>
                     {% for doc_item in documents_list %}
                         <option value="{{ doc_item.id }}" {% if document_filter == doc_item.id %}selected{% endif %}>{{ (doc_item.title or doc_item.source_filename)|truncate(36) }}</option>
@@ -87,14 +88,14 @@
             <!-- Search Query -->
             <div class="w-full sm:flex-1 relative">
                 <input type="text" name="q" value="{{ search_query }}" placeholder="Search Awingi words (e.g. አዊ, ጝ, ቕ, ፅ)..."
-                       class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 py-2 px-3 awingi-text">
+                       class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-2 px-3 awingi-text">
             </div>
 
-            <button type="submit" class="w-full sm:w-auto px-4 py-2 bg-slate-800 text-white text-xs font-semibold rounded-lg hover:bg-slate-900 transition-colors">
+            <button type="submit" class="w-full sm:w-auto px-4 py-2 bg-slate-800 dark:bg-slate-700 text-white text-xs font-semibold rounded-lg hover:bg-slate-900 dark:hover:bg-slate-600 transition-colors">
                 Filter
             </button>
             {% if search_query or domain_filter != 'all' or (document_filter and document_filter != 'all') or batch_filter or status_filter != 'pending' %}
-                <a href="/review" class="w-full sm:w-auto px-3 py-2 text-slate-500 text-xs font-medium hover:text-slate-700 text-center">
+                <a href="/review" class="w-full sm:w-auto px-3 py-2 text-slate-500 dark:text-slate-400 text-xs font-medium hover:text-slate-700 dark:hover:text-slate-200 text-center">
                     Reset
                 </a>
             {% endif %}
@@ -102,13 +103,13 @@
     </div>
 
     <!-- Review Acceleration Cheatsheet Bar -->
-    <div class="bg-gradient-to-r from-brand-50 to-slate-50 border border-brand-200/60 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between text-xs text-slate-600 gap-2 shadow-2xs">
-        <div class="flex items-center gap-2 font-medium">
+    <div class="bg-gradient-to-r from-brand-50 to-slate-50 dark:from-emerald-950/50 dark:to-slate-900 border border-brand-200/60 dark:border-emerald-800/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between text-xs text-slate-600 dark:text-slate-300 gap-2 shadow-2xs">
+        <div class="flex flex-wrap items-center gap-2 font-medium">
             <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-brand-600 text-white font-mono text-[10px] font-bold">HOTKEYS</span>
-            <span>Focus card with <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-slate-800">J</kbd>/<kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-slate-800">K</kbd> &bull; Press <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-slate-800">A</kbd> to Approve &bull; <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-slate-800">F</kbd> to Flag &bull; <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-slate-800">R</kbd> to Reject</span>
+            <span>Focus card with <kbd class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded font-mono font-bold text-slate-800 dark:text-slate-100">J</kbd>/<kbd class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded font-mono font-bold text-slate-800 dark:text-slate-100">K</kbd> &bull; Press <kbd class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded font-mono font-bold text-slate-800 dark:text-slate-100">A</kbd> to Approve &bull; <kbd class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded font-mono font-bold text-slate-800 dark:text-slate-100">F</kbd> to Flag &bull; <kbd class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded font-mono font-bold text-slate-800 dark:text-slate-100">R</kbd> to Reject</span>
         </div>
-        <div class="text-[11px] text-slate-500 italic">
-            Click any sentence or use keys to navigate
+        <div class="text-[11px] text-slate-500 dark:text-slate-400 italic">
+            Auto-advances in place to the next sentence
         </div>
     </div>
 
@@ -116,58 +117,67 @@
     <div class="space-y-3">
         {% for sent in sentences %}
             <div id="card-{{ sent.id }}"
-                 @click="selectedIndex = {{ loop.index0 }}"
-                 :class="selectedIndex === {{ loop.index0 }} ? 'ring-2 ring-brand-500 shadow-md border-brand-300' : ''"
-                 class="bg-white p-5 rounded-xl border {% if sent.status == 'approved' %}border-emerald-200 bg-emerald-50/20{% elif sent.status == 'flagged' %}border-rose-200 bg-rose-50/20{% elif sent.status == 'rejected' %}border-slate-300 bg-slate-100/50 opacity-75{% else %}border-slate-200 hover:border-slate-300{% endif %} shadow-2xs transition-all cursor-pointer">
+                 x-show="!removedIds['{{ sent.id }}']"
+                 @click="selectById('{{ sent.id }}')"
+                 :class="[
+                    isSelected('{{ sent.id }}') ? 'ring-2 ring-brand-500 dark:ring-emerald-400 shadow-md border-brand-300 dark:border-emerald-500/70' : '',
+                    cardSurfaceClass('{{ sent.id }}', '{{ sent.status }}')
+                 ]"
+                 class="p-5 rounded-xl border shadow-2xs transition-all cursor-pointer">
                 <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-                    
+
                     <!-- Left: Text & Linguistic Attributes -->
                     <div class="flex-1 space-y-2">
                         <!-- Badges -->
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                            <span class="text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                                 {{ sent.domain }}
                             </span>
-                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full {% if sent.status == 'approved' %}bg-emerald-100 text-emerald-800{% elif sent.status == 'flagged' %}bg-rose-100 text-rose-800{% elif sent.status == 'rejected' %}bg-slate-200 text-slate-700{% else %}bg-amber-100 text-amber-800{% endif %}">
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                                  :class="statusBadgeClass(currentStatus('{{ sent.id }}', '{{ sent.status }}'))"
+                                  x-text="capitalize(currentStatus('{{ sent.id }}', '{{ sent.status }}'))">
                                 {{ sent.status|capitalize }}
                             </span>
-                            <span class="text-[11px] text-slate-400">
+                            <span class="text-[11px] text-slate-400 dark:text-slate-500"
+                                  x-text="(metaOverrides['{{ sent.id }}']?.char_count ?? {{ sent.char_count }}) + ' chars • ' + (metaOverrides['{{ sent.id }}']?.word_count ?? {{ sent.word_count }}) + ' words'">
                                 {{ sent.char_count }} chars &bull; {{ sent.word_count }} words
                             </span>
                             {% if sent.document %}
-                                <span class="text-[11px] text-slate-400 truncate max-w-xs" title="{{ sent.document.source_filename }}">
+                                <span class="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-xs" title="{{ sent.document.source_filename }}">
                                     Source: {{ sent.document.source_filename }}
                                 </span>
                             {% endif %}
                         </div>
 
                         <!-- Normalized Awingi Text (Primary) -->
-                        <div class="text-base sm:text-lg font-medium text-slate-900 awingi-text leading-relaxed">
+                        <div class="text-base sm:text-lg font-medium text-slate-900 dark:text-slate-100 awingi-text leading-relaxed"
+                             x-text="textOverrides['{{ sent.id }}'] ?? initialTexts['{{ sent.id }}']">
                             {{ sent.normalized_text }}
                         </div>
 
                         <!-- Raw Text & Note -->
                         {% if sent.raw_text != sent.normalized_text %}
-                            <div class="text-xs text-slate-400 italic">
-                                <span class="font-medium text-slate-500">Raw Source:</span> {{ sent.raw_text }}
+                            <div class="text-xs text-slate-400 dark:text-slate-500 italic">
+                                <span class="font-medium text-slate-500 dark:text-slate-400">Raw Source:</span> {{ sent.raw_text }}
                             </div>
                         {% endif %}
 
-                        {% if sent.reviewer_note %}
-                            <div class="mt-2 text-xs bg-rose-100/80 text-rose-900 border border-rose-200 p-2 rounded-lg flex items-start gap-1.5">
-                                <span class="font-bold">Flag Note:</span>
-                                <span>{{ sent.reviewer_note }}</span>
-                            </div>
-                        {% endif %}
+                        <div x-show="currentNote('{{ sent.id }}')"
+                             {% if not sent.reviewer_note %}x-cloak{% endif %}
+                             class="mt-2 text-xs bg-rose-100/80 dark:bg-rose-500/15 text-rose-900 dark:text-rose-200 border border-rose-200 dark:border-rose-500/30 p-2 rounded-lg flex items-start gap-1.5">
+                            <span class="font-bold shrink-0">Flag Note:</span>
+                            <span x-text="currentNote('{{ sent.id }}')">{{ sent.reviewer_note or '' }}</span>
+                        </div>
                     </div>
 
                     <!-- Right: Review Action Buttons -->
-                    <div class="flex items-center gap-2 self-end lg:self-center shrink-0">
+                    <div class="flex items-center gap-2 self-end lg:self-center shrink-0" @click.stop>
                         <!-- Approve Button -->
-                        <form id="form-approve-{{ sent.id }}" method="POST" action="/review/{{ sent.id }}/approve">
+                        <form id="form-approve-{{ sent.id }}" method="POST" action="/review/{{ sent.id }}/approve"
+                              @submit.prevent="submitFormAction($el, '{{ sent.id }}')">
                             <input type="hidden" name="return_url" value="{{ request.url }}">
-                            <button type="submit" title="Approve sentence [A]"
-                                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors">
+                            <button type="submit" :disabled="submittingId === '{{ sent.id }}'" title="Approve sentence [A]"
+                                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-2xs transition-colors">
                                 Approve
                             </button>
                         </form>
@@ -178,7 +188,7 @@
                                 data-text="{{ sent.normalized_text }}"
                                 @click="openEditFromEl($el)"
                                 title="Edit text"
-                                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors">
+                                class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
                             Edit
                         </button>
 
@@ -188,15 +198,16 @@
                                 data-note="{{ sent.reviewer_note or '' }}"
                                 @click="openFlagFromEl($el)"
                                 title="Flag sentence [F]"
-                                class="btn-flag px-3 py-1.5 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold transition-colors">
+                                class="btn-flag px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-500/40 bg-white dark:bg-rose-500/10 hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-semibold transition-colors">
                             Flag
                         </button>
 
                         <!-- Reject Button -->
-                        <form id="form-reject-{{ sent.id }}" method="POST" action="/review/{{ sent.id }}/reject">
+                        <form id="form-reject-{{ sent.id }}" method="POST" action="/review/{{ sent.id }}/reject"
+                              @submit.prevent="submitFormAction($el, '{{ sent.id }}')">
                             <input type="hidden" name="return_url" value="{{ request.url }}">
-                            <button type="submit" title="Reject sentence [R]"
-                                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-700 text-xs font-medium transition-colors">
+                            <button type="submit" :disabled="submittingId === '{{ sent.id }}'" title="Reject sentence [R]"
+                                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-white text-xs font-medium transition-colors">
                                 Reject
                             </button>
                         </form>
@@ -205,29 +216,42 @@
                 </div>
             </div>
         {% else %}
-            <div class="bg-white rounded-xl p-12 text-center border border-slate-200">
-                <h3 class="text-base font-bold text-slate-800">No sentences found</h3>
-                <p class="text-xs text-slate-500 mt-1">There are no sentences matching the current filter criteria.</p>
+            <div class="bg-white dark:bg-[#111827] rounded-xl p-12 text-center border border-slate-200 dark:border-slate-800">
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">No sentences found</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">There are no sentences matching the current filter criteria.</p>
                 <div class="mt-4 flex justify-center gap-3">
-                    <a href="/review" class="text-xs font-semibold text-brand-600 hover:text-brand-800">Clear all filters</a>
-                    <span class="text-slate-300">|</span>
-                    <a href="/ingest" class="text-xs font-semibold text-brand-600 hover:text-brand-800">Add Real Data</a>
+                    <a href="/review" class="text-xs font-semibold text-brand-600 dark:text-emerald-400 hover:text-brand-800 dark:hover:text-emerald-300">Clear all filters</a>
+                    <span class="text-slate-300 dark:text-slate-700">|</span>
+                    <a href="/ingest" class="text-xs font-semibold text-brand-600 dark:text-emerald-400 hover:text-brand-800 dark:hover:text-emerald-300">Add Real Data</a>
                 </div>
             </div>
         {% endfor %}
+
+        <!-- Empty Queue Prompt after reviewing all items on this page in-place -->
+        {% if sentences %}
+            <div x-show="sentenceIds.length === 0" x-cloak class="bg-white dark:bg-[#111827] rounded-xl p-10 text-center border border-emerald-200 dark:border-emerald-800/40 space-y-3">
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">Page complete</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">You have processed every sentence on this page.</p>
+                <div class="flex justify-center gap-3">
+                    <a href="{{ request.url }}" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors">
+                        Load Next Batch
+                    </a>
+                </div>
+            </div>
+        {% endif %}
     </div>
 
     <!-- Pagination Controls -->
     {% if total_pages > 1 %}
-        <div class="bg-white px-4 py-3 rounded-xl border border-slate-200 flex items-center justify-between shadow-2xs">
-            <div class="text-xs text-slate-500">
-                Page <span class="font-bold text-slate-800">{{ page }}</span> of <span class="font-bold text-slate-800">{{ total_pages }}</span>
+        <div class="bg-white dark:bg-[#111827] px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between shadow-2xs">
+            <div class="text-xs text-slate-500 dark:text-slate-400">
+                Page <span class="font-bold text-slate-800 dark:text-slate-100">{{ page }}</span> of <span class="font-bold text-slate-800 dark:text-slate-100">{{ total_pages }}</span>
                 ({{ total }} total sentences)
             </div>
             <div class="flex items-center gap-2">
                 {% if page > 1 %}
                     <a href="/review?page={{ page - 1 }}&status={{ status_filter }}&domain={{ domain_filter|urlencode }}&document_id={{ (document_filter or 'all')|urlencode }}{% if batch_filter %}&batch_id={{ batch_filter|urlencode }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}"
-                       class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 transition-colors">
+                       class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors">
                         Previous
                     </a>
                 {% endif %}
@@ -241,28 +265,38 @@
         </div>
     {% endif %}
 
+    <!-- Non-blocking In-Place Status Toast -->
+    <div x-show="toastMessage"
+         x-transition
+         x-cloak
+         class="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 shadow-lg text-xs font-medium flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span x-text="toastMessage"></span>
+    </div>
+
     <!-- Alpine Modal: Flag Sentence -->
-    <div x-show="flagModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-        <div @click.away="flagModalOpen = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
-            <h3 class="text-base font-bold text-slate-900">
+    <div x-show="flagModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs">
+        <div @click.away="flagModalOpen = false" class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
                 Flag Sentence for Linguistic Issues
             </h3>
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-slate-500 dark:text-slate-400">
                 Specify why this sentence should not be included directly in the language model corpus.
             </p>
-            <form :action="'/review/' + activeSentenceId + '/flag'" method="POST" class="space-y-4">
+            <form :action="'/review/' + activeSentenceId + '/flag'" method="POST"
+                  @submit.prevent="submitModalAction($el, 'flag')" class="space-y-4">
                 <input type="hidden" name="return_url" value="{{ request.url }}">
                 <div>
-                    <label class="block text-xs font-medium text-slate-700 mb-1">Reason / Linguistic Note:</label>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Reason / Linguistic Note:</label>
                     <textarea name="note" x-model="flagNote" rows="3" required
                               placeholder="e.g. OCR garbled words, contains Amharic text in Ge'ez, incomplete clause..."
-                              class="w-full text-xs rounded-lg border-slate-300 focus:border-rose-500 focus:ring-rose-500"></textarea>
+                              class="w-full text-xs rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:border-rose-500 focus:ring-rose-500"></textarea>
                 </div>
                 <div class="flex justify-end gap-2">
-                    <button type="button" @click="flagModalOpen = false" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                    <button type="button" @click="flagModalOpen = false" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">
+                    <button type="submit" :disabled="submittingId === activeSentenceId" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white">
                         Confirm Flag
                     </button>
                 </div>
@@ -271,49 +305,50 @@
     </div>
 
     <!-- Alpine Modal: Edit Sentence -->
-    <div x-show="editModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-        <div @click.away="editModalOpen = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
-            <h3 class="text-base font-bold text-slate-900">
+    <div x-show="editModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs">
+        <div @click.away="editModalOpen = false" class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
                 Edit Awingi Normalized Sentence
             </h3>
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-slate-500 dark:text-slate-400">
                 Correct Ge'ez spelling, Awingi fidels (ጝ, ቕ, ኽ, ፅ), or Ethiopic punctuation (።, ፣, ፧). Submitting applies NFKC normalization and approves the sentence.
             </p>
-            <form :action="'/review/' + activeSentenceId + '/edit'" method="POST" class="space-y-4">
+            <form :action="'/review/' + activeSentenceId + '/edit'" method="POST"
+                  @submit.prevent="submitModalAction($el, 'edit')" class="space-y-4">
                 <input type="hidden" name="return_url" value="{{ request.url }}">
                 <div>
-                    <label class="block text-xs font-medium text-slate-700 mb-1">Normalized Text:</label>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Normalized Text:</label>
                     <textarea name="normalized_text" x-model="editText" rows="4" required
-                              class="w-full text-sm font-medium rounded-lg border-slate-300 focus:border-brand-500 focus:ring-brand-500 awingi-text"></textarea>
+                              class="w-full text-sm font-medium rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:ring-brand-500 awingi-text"></textarea>
                 </div>
 
                 <!-- Special Character Insert Buttons (Ge'ez Awingi Primary + Legacy Latin) -->
-                <div class="space-y-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
+                <div class="space-y-2 bg-slate-50 dark:bg-slate-950 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-slate-600 font-semibold mr-1">Ge'ez Fidels &amp; Punctuation:</span>
-                        <button type="button" @click="editText += 'ጝ'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">ጝ</button>
-                        <button type="button" @click="editText += 'ቕ'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">ቕ</button>
-                        <button type="button" @click="editText += 'ኽ'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">ኽ</button>
-                        <button type="button" @click="editText += 'ፅ'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">ፅ</button>
-                        <button type="button" @click="editText += '።'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">።</button>
-                        <button type="button" @click="editText += '፣'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">፣</button>
-                        <button type="button" @click="editText += '፧'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">፧</button>
-                        <button type="button" @click="editText += '፡'" class="px-2 py-1 bg-white border border-slate-300 rounded awingi-text font-bold hover:bg-brand-50 hover:border-brand-300">፡</button>
+                        <span class="text-slate-600 dark:text-slate-300 font-semibold mr-1">Ge'ez Fidels &amp; Punctuation:</span>
+                        <button type="button" @click="editText += 'ጝ'" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded awingi-text font-bold hover:bg-brand-50 dark:hover:bg-emerald-900/40 hover:border-brand-300">ጝ</button>
+                        <button type="button" @click="editText += 'ቕ'" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded awingi-text font-bold hover:bg-brand-50 dark:hover:bg-emerald-900/40 hover:border-brand-300">ቕ</button>
+                        <button type="button" @click="editText += 'ኽ'" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded awingi-text font-bold hover:bg-brand-50 dark:hover:bg-emerald-900/40 hover:border-brand-300">ኽ</button>
+                        <button type="button" @click="editText += 'ፅ'" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded awingi-text font-bold hover:bg-brand-50 dark:hover:bg-emerald-900/40 hover:border-brand-300">ፅ</button>
+                        <button type="button" @click="editText += '።'" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded awingi-text font-bold hover:bg-brand-50 dark:hover:bg-emerald-900/40 hover:border-brand-300">።</button>
+                        <button type="button" @click="editText += '፣'" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded awingi-text font-bold hover:bg-brand-50 dark:hover:bg-emerald-900/40 hover:border-brand-300">፣</button>
+                        <button type="button" @click="editText += '፧'" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded awingi-text font-bold hover:bg-brand-50 dark:hover:bg-emerald-900/40 hover:border-brand-300">፧</button>
+                        <button type="button" @click="editText += '፡'" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded awingi-text font-bold hover:bg-brand-50 dark:hover:bg-emerald-900/40 hover:border-brand-300">፡</button>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                         <span>Legacy Latin:</span>
-                        <button type="button" @click="editText += 'ɨ'" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono hover:bg-slate-100">ɨ</button>
-                        <button type="button" @click="editText += 'Ɨ'" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono hover:bg-slate-100">Ɨ</button>
-                        <button type="button" @click="editText += 'ŋ'" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono hover:bg-slate-100">ŋ</button>
-                        <button type="button" @click="editText += 'Ŋ'" class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono hover:bg-slate-100">Ŋ</button>
+                        <button type="button" @click="editText += 'ɨ'" class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded font-mono hover:bg-slate-100 dark:hover:bg-slate-700">ɨ</button>
+                        <button type="button" @click="editText += 'Ɨ'" class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded font-mono hover:bg-slate-100 dark:hover:bg-slate-700">Ɨ</button>
+                        <button type="button" @click="editText += 'ŋ'" class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded font-mono hover:bg-slate-100 dark:hover:bg-slate-700">ŋ</button>
+                        <button type="button" @click="editText += 'Ŋ'" class="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded font-mono hover:bg-slate-100 dark:hover:bg-slate-700">Ŋ</button>
                     </div>
                 </div>
 
                 <div class="flex justify-end gap-2">
-                    <button type="button" @click="editModalOpen = false" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                    <button type="button" @click="editModalOpen = false" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white">
+                    <button type="submit" :disabled="submittingId === activeSentenceId" class="px-4 py-2 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white">
                         Save &amp; Approve
                     </button>
                 </div>
@@ -331,12 +366,35 @@
             flagModalOpen: false,
             editModalOpen: false,
             batchApproving: false,
+            submittingId: '',
             activeSentenceId: '',
             flagNote: '',
             editText: '',
             selectedIndex: 0,
+            statusFilter: {{ status_filter | tojson }},
+            counts: {{ counts | tojson }},
             sentenceIds: {{ sentences | map(attribute='id') | list | tojson }},
+            initialPendingIds: {{ sentences | selectattr('status', 'equalto', 'pending') | map(attribute='id') | list | tojson }},
+            initialTexts: {
+                {% for sent in sentences %}
+                {{ sent.id | tojson }}: {{ sent.normalized_text | tojson }},
+                {% endfor %}
+            },
+            initialNotes: {
+                {% for sent in sentences %}
+                {{ sent.id | tojson }}: {{ (sent.reviewer_note or '') | tojson }},
+                {% endfor %}
+            },
+            removedIds: {},
+            statusOverrides: {},
+            textOverrides: {},
+            noteOverrides: {},
+            metaOverrides: {},
+            toastMessage: '',
+            toastTimer: null,
+
             init() {
+                this.restoreFocusFromSession();
                 window.addEventListener('keydown', (e) => {
                     if (this.flagModalOpen || this.editModalOpen) return;
                     const tag = document.activeElement ? document.activeElement.tagName : '';
@@ -366,16 +424,171 @@
                     }
                 });
             },
+
+            restoreFocusFromSession() {
+                try {
+                    const savedId = sessionStorage.getItem('awingi_review_focus_id');
+                    if (!savedId) return;
+                    sessionStorage.removeItem('awingi_review_focus_id');
+                    const idx = this.sentenceIds.indexOf(savedId);
+                    if (idx !== -1) {
+                        this.selectedIndex = idx;
+                        this.$nextTick(() => this.scrollToSelected());
+                    }
+                } catch {}
+            },
+
+            selectById(id) {
+                const idx = this.sentenceIds.indexOf(id);
+                if (idx !== -1) this.selectedIndex = idx;
+            },
+
+            isSelected(id) {
+                return this.sentenceIds[this.selectedIndex] === id;
+            },
+
+            currentStatus(id, fallback) {
+                return this.statusOverrides[id] ?? fallback;
+            },
+
+            currentNote(id) {
+                return this.noteOverrides[id] !== undefined ? this.noteOverrides[id] : (this.initialNotes[id] || '');
+            },
+
+            capitalize(val) {
+                return val ? val.charAt(0).toUpperCase() + val.slice(1) : '';
+            },
+
+            cardSurfaceClass(id, fallbackStatus) {
+                const st = this.currentStatus(id, fallbackStatus);
+                if (st === 'approved') {
+                    return 'bg-emerald-50/30 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50';
+                }
+                if (st === 'flagged') {
+                    return 'bg-rose-50/30 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/50';
+                }
+                if (st === 'rejected') {
+                    return 'bg-slate-100/60 dark:bg-slate-900/60 border-slate-300 dark:border-slate-700 opacity-75';
+                }
+                return 'bg-white dark:bg-[#111827] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700';
+            },
+
+            statusBadgeClass(st) {
+                if (st === 'approved') return 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300';
+                if (st === 'flagged') return 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300';
+                if (st === 'rejected') return 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+                return 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300';
+            },
+
+            pendingVisibleIds() {
+                const pendingSet = new Set(this.initialPendingIds);
+                return this.sentenceIds
+                    .filter((id) => {
+                        const st = this.statusOverrides[id] ?? (pendingSet.has(id) ? 'pending' : 'other');
+                        return st === 'pending';
+                    })
+                    .join(',');
+            },
+
+            showToast(msg) {
+                this.toastMessage = msg;
+                if (this.toastTimer) clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => { this.toastMessage = ''; }, 2400);
+            },
+
             scrollToSelected() {
                 const id = this.sentenceIds[this.selectedIndex];
+                if (!id) return;
                 const el = document.getElementById('card-' + id);
                 if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             },
+
+            async submitFormAction(formEl, id) {
+                if (this.submittingId) return;
+                await this._sendAction(formEl.action, new FormData(formEl), id);
+            },
+
+            async submitModalAction(formEl, kind) {
+                const id = this.activeSentenceId;
+                if (!id || this.submittingId) return;
+                const formData = new FormData(formEl);
+                const ok = await this._sendAction(formEl.action, formData, id);
+                if (ok) {
+                    if (kind === 'flag') this.flagModalOpen = false;
+                    if (kind === 'edit') this.editModalOpen = false;
+                }
+            },
+
+            async _sendAction(url, formData, id) {
+                const currentIdx = this.sentenceIds.indexOf(id);
+                this.submittingId = id;
+                try {
+                    const resp = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json' },
+                        body: formData,
+                    });
+                    if (!resp.ok) {
+                        this.showToast('Action failed (HTTP ' + resp.status + ').');
+                        return false;
+                    }
+                    const data = await resp.json();
+                    if (!data.ok) {
+                        this.showToast(data.detail || 'Could not update sentence.');
+                        return false;
+                    }
+
+                    // Update counts reactively
+                    if (data.previous_status && data.new_status && data.previous_status !== data.new_status) {
+                        if ((this.counts[data.previous_status] || 0) > 0) {
+                            this.counts[data.previous_status]--;
+                        }
+                        this.counts[data.new_status] = (this.counts[data.new_status] || 0) + 1;
+                    }
+
+                    this.statusOverrides[id] = data.new_status;
+                    if (data.normalized_text !== undefined) {
+                        this.textOverrides[id] = data.normalized_text;
+                        this.metaOverrides[id] = {
+                            char_count: data.char_count,
+                            word_count: data.word_count,
+                        };
+                    }
+                    if (data.reviewer_note !== undefined) {
+                        this.noteOverrides[id] = data.reviewer_note || '';
+                    }
+
+                    // Preserve list position and focus the next sentence
+                    const leavingFilteredTab = this.statusFilter !== 'all' && data.new_status !== this.statusFilter;
+                    if (leavingFilteredTab && currentIdx !== -1) {
+                        this.removedIds[id] = true;
+                        this.sentenceIds.splice(currentIdx, 1);
+                        if (this.sentenceIds.length > 0) {
+                            this.selectedIndex = Math.min(currentIdx, this.sentenceIds.length - 1);
+                        } else {
+                            this.selectedIndex = 0;
+                        }
+                    } else if (currentIdx !== -1 && currentIdx < this.sentenceIds.length - 1) {
+                        this.selectedIndex = currentIdx + 1;
+                    }
+
+                    this.$nextTick(() => this.scrollToSelected());
+                    this.showToast(this.capitalize(data.new_status) + ' • Focus moved to next sentence');
+                    return true;
+                } catch (err) {
+                    console.error(err);
+                    this.showToast('Network error updating sentence.');
+                    return false;
+                } finally {
+                    this.submittingId = '';
+                }
+            },
+
             quickApprove() {
                 if (this.sentenceIds.length === 0) return;
                 const id = this.sentenceIds[this.selectedIndex];
                 const form = document.getElementById('form-approve-' + id);
-                if (form) form.submit();
+                if (form) this.submitFormAction(form, id);
             },
             quickFlag() {
                 if (this.sentenceIds.length === 0) return;
@@ -390,7 +603,7 @@
                 if (this.sentenceIds.length === 0) return;
                 const id = this.sentenceIds[this.selectedIndex];
                 const form = document.getElementById('form-reject-' + id);
-                if (form) form.submit();
+                if (form) this.submitFormAction(form, id);
             },
             openFlagModal(id, currentNote) {
                 this.activeSentenceId = id;
@@ -398,7 +611,9 @@
                 this.flagModalOpen = true;
             },
             openFlagFromEl(el) {
-                this.openFlagModal(el.dataset.id || '', el.dataset.note || '');
+                const id = el.dataset.id || '';
+                const note = this.noteOverrides[id] !== undefined ? this.noteOverrides[id] : (el.dataset.note || '');
+                this.openFlagModal(id, note);
             },
             openEditModal(id, currentText) {
                 this.activeSentenceId = id;
@@ -406,7 +621,9 @@
                 this.editModalOpen = true;
             },
             openEditFromEl(el) {
-                this.openEditModal(el.dataset.id || '', el.dataset.text || '');
+                const id = el.dataset.id || '';
+                const txt = this.textOverrides[id] !== undefined ? this.textOverrides[id] : (el.dataset.text || '');
+                this.openEditModal(id, txt);
             }
         }
     }

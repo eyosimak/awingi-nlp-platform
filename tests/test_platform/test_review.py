@@ -247,3 +247,113 @@ async def test_review_document_batch_filters_and_geez_edit(
     assert updated.normalized_text == "አዊ፡አጋውኺ ቕትርስ።"
     assert updated.word_count == 3
     assert updated.status == "approved"
+
+
+@pytest.mark.asyncio
+async def test_review_actions_return_json_for_in_place_updates(
+    client: AsyncClient, db: Session, reviewer_headers: dict
+):
+    """POST actions with Accept: application/json return structured JSON for in-place queue advance."""
+    doc = Document(
+        id=str(uuid.uuid4()),
+        source_filename="json_review.pdf",
+        doc_type="grammar",
+        title="JSON Review Doc",
+    )
+    db.add(doc)
+
+    sentences = []
+    for idx in range(4):
+        s = Sentence(
+            id=str(uuid.uuid4()),
+            document_id=doc.id,
+            raw_text=f"Sample sentence {idx} text.",
+            normalized_text=f"Sample sentence {idx} text.",
+            language="awn",
+            char_count=24,
+            word_count=4,
+            domain="grammar",
+            status="pending",
+        )
+        db.add(s)
+        sentences.append(s)
+    db.commit()
+
+    json_headers = {**reviewer_headers, "Accept": "application/json"}
+
+    # 1. Approve
+    resp_approve = await client.post(
+        f"/review/{sentences[0].id}/approve",
+        data={"return_url": "/review?status=pending"},
+        headers=json_headers,
+    )
+    assert resp_approve.status_code == 200
+    payload_approve = resp_approve.json()
+    assert payload_approve["ok"] is True
+    assert payload_approve["sentence_id"] == sentences[0].id
+    assert payload_approve["previous_status"] == "pending"
+    assert payload_approve["new_status"] == "approved"
+
+    # 2. Flag
+    resp_flag = await client.post(
+        f"/review/{sentences[1].id}/flag",
+        data={"note": "orthography check", "return_url": "/review?status=pending"},
+        headers=json_headers,
+    )
+    assert resp_flag.status_code == 200
+    payload_flag = resp_flag.json()
+    assert payload_flag["ok"] is True
+    assert payload_flag["previous_status"] == "pending"
+    assert payload_flag["new_status"] == "flagged"
+    assert payload_flag["reviewer_note"] == "orthography check"
+
+    # 3. Edit & Approve
+    resp_edit = await client.post(
+        f"/review/{sentences[2].id}/edit",
+        data={
+            "normalized_text": "Edited  አዊ፡ቃል   text.",
+            "return_url": "/review?status=pending",
+        },
+        headers=json_headers,
+    )
+    assert resp_edit.status_code == 200
+    payload_edit = resp_edit.json()
+    assert payload_edit["ok"] is True
+    assert payload_edit["previous_status"] == "pending"
+    assert payload_edit["new_status"] == "approved"
+    assert payload_edit["normalized_text"] == "Edited አዊ፡ቃል text."
+    assert payload_edit["word_count"] == 4
+    assert payload_edit["char_count"] == len("Edited አዊ፡ቃል text.")
+
+    # 4. Reject
+    resp_reject = await client.post(
+        f"/review/{sentences[3].id}/reject",
+        data={"return_url": "/review?status=pending"},
+        headers=json_headers,
+    )
+    assert resp_reject.status_code == 200
+    payload_reject = resp_reject.json()
+    assert payload_reject["ok"] is True
+    assert payload_reject["previous_status"] == "pending"
+    assert payload_reject["new_status"] == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_theme_toggle_and_light_default_present(
+    client: AsyncClient, reviewer_headers: dict
+):
+    """Pages default to light mode and expose darkMode class config + header toggle."""
+    login_resp = await client.get("/auth/login")
+    assert login_resp.status_code == 200
+    assert "awingi_theme" in login_resp.text
+    assert "darkMode: 'class'" in login_resp.text
+
+    dash_resp = await client.get("/", headers=reviewer_headers)
+    assert dash_resp.status_code == 200
+    assert "toggleAwingiTheme" in dash_resp.text
+    assert 'id="theme-toggle-btn"' in dash_resp.text
+
+    review_resp = await client.get("/review?status=pending", headers=reviewer_headers)
+    assert review_resp.status_code == 200
+    assert "toggleAwingiTheme" in review_resp.text
+    assert 'id="theme-toggle-btn"' in review_resp.text
