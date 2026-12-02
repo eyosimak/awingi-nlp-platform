@@ -93,15 +93,41 @@ def ensure_schema_migrations() -> None:
     try:
         if engine.dialect.name == "postgresql":
             with engine.begin() as conn:
-                conn.execute(
-                    text("CREATE INDEX IF NOT EXISTS ix_documents_batch_id ON documents (batch_id)")
-                )
-                conn.execute(
-                    text("ALTER TABLE sentences ADD COLUMN IF NOT EXISTS text_hash VARCHAR(64)")
-                )
-                conn.execute(
-                    text("CREATE INDEX IF NOT EXISTS ix_sentences_text_hash ON sentences (text_hash)")
-                )
+                has_doc_idx = conn.execute(
+                    text("SELECT 1 FROM pg_indexes WHERE indexname = 'ix_documents_batch_id' LIMIT 1")
+                ).scalar()
+                if not has_doc_idx:
+                    conn.execute(text("SET LOCAL lock_timeout = '3000'"))
+                    conn.execute(
+                        text("CREATE INDEX IF NOT EXISTS ix_documents_batch_id ON documents (batch_id)")
+                    )
+
+                has_text_hash = conn.execute(
+                    text(
+                        "SELECT 1 FROM pg_attribute a "
+                        "JOIN pg_class c ON c.oid = a.attrelid "
+                        "WHERE c.relname = 'sentences' AND a.attname = 'text_hash' "
+                        "AND NOT a.attisdropped LIMIT 1"
+                    )
+                ).scalar()
+                if not has_text_hash:
+                    conn.execute(text("SET LOCAL lock_timeout = '3000'"))
+                    conn.execute(text("SET LOCAL statement_timeout = '6000'"))
+                    conn.execute(
+                        text("ALTER TABLE sentences ADD COLUMN IF NOT EXISTS text_hash VARCHAR(64)")
+                    )
+                    conn.execute(
+                        text("CREATE INDEX IF NOT EXISTS ix_sentences_text_hash ON sentences (text_hash)")
+                    )
+                else:
+                    has_hash_idx = conn.execute(
+                        text("SELECT 1 FROM pg_indexes WHERE indexname = 'ix_sentences_text_hash' LIMIT 1")
+                    ).scalar()
+                    if not has_hash_idx:
+                        conn.execute(text("SET LOCAL lock_timeout = '3000'"))
+                        conn.execute(
+                            text("CREATE INDEX IF NOT EXISTS ix_sentences_text_hash ON sentences (text_hash)")
+                        )
         else:
             inspector = inspect(engine)
             if inspector.has_table("documents"):
