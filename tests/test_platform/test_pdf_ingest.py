@@ -236,3 +236,81 @@ async def test_ingest_pdf_ui_and_vendor_assets_served(client: AsyncClient):
     ]:
         asset_resp = await client.get(asset_path)
         assert asset_resp.status_code == 200, f"Missing static asset: {asset_path}"
+    assert "Auto-flag suspected Amharic" in ingest_resp.text
+
+
+@pytest.mark.asyncio
+async def test_amharic_guard_auto_flags_without_losing_data_and_populates_text_hash(
+    client: AsyncClient, db: Session
+):
+    """
+    Verify /api/ingest populates SHA-256 text_hash via bulk insert and safely marks
+    high-confidence Amharic prose as 'flagged' (not deleted) when auto_flag_amharic=True.
+    """
+    from src.platform.text_utils import compute_text_hash
+
+    uid = uuid.uuid4().hex[:6]
+    clean_awingi = f"አንባጘ ብስታ ጝና {uid}።"
+    amharic_prose = f"ይህ ምሳሌ ስለዚህ ጥሩ ነው {uid}።"
+
+    payload = {
+        "document": {
+            "source_filename": "mixed_linguistics_text.pdf",
+            "doc_type": "textbook",
+            "title": "Mixed Linguistics Reader",
+            "total_characters": 100,
+            "total_raw_lines": 4,
+            "extraction_status": "success",
+        },
+        "sentences": [
+            {
+                "raw_text": clean_awingi,
+                "normalized_text": clean_awingi,
+                "language": "awn",
+                "char_count": len(clean_awingi),
+                "word_count": 4,
+                "is_duplicate": False,
+                "orthography_standard": "geez_official",
+                "domain": "education",
+            },
+            {
+                "raw_text": amharic_prose,
+                "normalized_text": amharic_prose,
+                "language": "awn",
+                "char_count": len(amharic_prose),
+                "word_count": 6,
+                "is_duplicate": False,
+                "orthography_standard": "geez_official",
+                "domain": "education",
+            },
+        ],
+        "batch_id": f"pdf-client-{uuid.uuid4().hex}",
+        "pipeline_version": "pdf-client-0.2.0",
+    }
+
+    resp = await client.post("/api/ingest?auto_flag_amharic=true", json=payload)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["sentences_added"] == 2
+    assert data["flagged_amharic"] == 1
+
+    db.expire_all()
+    clean_row = db.query(Sentence).filter(Sentence.normalized_text == clean_awingi).first()
+    flagged_row = db.query(Sentence).filter(Sentence.normalized_text == amharic_prose).first()
+
+    assert clean_row is not None
+    assert clean_row.status == "pending"
+    assert clean_row.text_hash == compute_text_hash(clean_awingi)
+
+    assert flagged_row is not None
+    assert flagged_row.status == "flagged"
+    assert "Auto-flagged (suspect_amharic)" in (flagged_row.reviewer_note or "")
+    assert flagged_row.text_hash == compute_text_hash(amharic_prose)
+
+    # Confirm duplicate pre-check finds hashed records immediately
+    dup_resp = await client.post(
+        "/api/ingest/check-duplicates",
+        json={"normalized_texts": [clean_awingi]},
+    )
+    assert dup_resp.status_code == 200
+    assert clean_awingi in dup_resp.json()["existing_texts"]

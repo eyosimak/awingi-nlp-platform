@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  analyzeEthiopicLanguage,
   cleanGeezPunctuation,
   cleanPages,
   computeEthiopicMetrics,
@@ -21,10 +22,11 @@ import {
   extractDocxPages,
   parseDocxXmlParagraphs,
   runDocumentPipeline,
+  submitBatchInChunks,
 } from "../../src/platform/static/js/pdf-ingestion/index.mjs";
 import { loadCFB } from "../../src/platform/static/js/pdf-ingestion/doc-extractor.mjs";
 import { loadJSZip } from "../../src/platform/static/js/pdf-ingestion/docx-extractor.mjs";
-import { segmentParagraphs } from "../../src/platform/static/js/pdf-ingestion/segmenter.mjs";
+import { countWords, segmentParagraphs } from "../../src/platform/static/js/pdf-ingestion/segmenter.mjs";
 
 test("detects Ge'ez & Awingi-specific fidels while excluding Ge'ez punctuation", () => {
   for (const ch of ["ጝ", "ቕ", "ኽ", "ፅ", "አ", "ዊ", "፠", "ⶀ"]) {
@@ -370,4 +372,76 @@ test("extractDocPages seamlessly handles .docx saved with a .doc filename", asyn
   const extracted = await extractDocPages(buf);
   assert.equal(extracted.format, "doc-ooxml");
   assert.deepEqual(extracted.pagesLines[0], ["ድንኽዋ ክዳ አገውኺ።"]);
+});
+
+test("cleanPages stitches unfinished sentences across page breaks and preserves narrow wrapped openings", () => {
+  const pages = [
+    ["አዊ አገውኺ", "ቁትርስ ብስታ"],
+    ["ጝና ቕርፅ አንትርስ።", "ምዕራፍ አንድ", "ድንኽዋ ክዳ አገውኺ።"],
+  ];
+
+  const cleaned = cleanPages(pages, { minEthiopicRatio: 0.7 });
+  assert.deepEqual(cleaned.paragraphs, [
+    "አዊ አገውኺ ቁትርስ ብስታ ጝና ቕርፅ አንትርስ።",
+    "ምዕራፍ አንድ",
+    "ድንኽዋ ክዳ አገውኺ።",
+  ]);
+});
+
+test("segmentParagraphs protects Ge'ez citations and ignores stray punctuation in countWords", () => {
+  const { sentences } = segmentParagraphs(
+    ["አዊ አገውኺ ተመ። 12 ጝና ቕርፅ - አንትርስ።"],
+    { minWords: 3 }
+  );
+  assert.equal(sentences.length, 1);
+  assert.equal(sentences[0].normalizedText, "አዊ አገውኺ ተመ። 12 ጝና ቕርፅ አንትርስ።");
+  assert.equal(countWords("አዊ ጝና - / ቕርፅ።"), 3);
+});
+
+test("analyzeEthiopicLanguage non-destructively classifies clean, mixed, and suspect Amharic", () => {
+  assert.equal(
+    analyzeEthiopicLanguage("አዊ አገውኺ ቁትርስ ነው").classification,
+    "awingi_clean" // Only 1 shared word, never over-flagged
+  );
+  const mixed = analyzeEthiopicLanguage("ጝና ቕርፅ ማለት ምሳሌ ነው ስለዚህ ይህንን እናያለን።");
+  assert.equal(mixed.classification, "mixed_example");
+  assert.equal(mixed.hasAwingiDistinctFidel, true);
+
+  const suspect = analyzeEthiopicLanguage("ይህ ምሳሌ ስለዚህ ጥሩ ነው።");
+  assert.equal(suspect.classification, "suspect_amharic");
+  assert.ok(suspect.amharicMarkers.includes("ነው"));
+  assert.ok(suspect.amharicMarkers.includes("ስለዚህ"));
+});
+
+test("submitBatchInChunks batches up to 400 unique sentences per request by default", async () => {
+  const origFetch = globalThis.fetch;
+  const chunkSizes = [];
+  globalThis.fetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    chunkSizes.push(body.sentences.length);
+    return {
+      ok: true,
+      json: async () => ({
+        document_id: "doc-123",
+        sentences_added: body.sentences.length,
+        duplicates_skipped: 0,
+      }),
+    };
+  };
+
+  try {
+    const candidates = Array.from({ length: 450 }, (_, i) => ({
+      id: `id-${i}`,
+      rawText: `አዊ አገውኺ ${i}።`,
+      normalizedText: `አዊ አገውኺ ${i}።`,
+      wordCount: 3,
+      charCount: 12,
+      isDuplicate: false,
+    }));
+    const res = await submitBatchInChunks(candidates, { sourceFilename: "big.pdf" });
+    assert.deepEqual(chunkSizes, [400, 50]);
+    assert.equal(res.sentencesAdded, 450);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

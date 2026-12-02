@@ -17,7 +17,7 @@ const TERMINAL_PUNCT_RE = /(?:[።፧?!:፦፤;]|፡፡|::)$/u;
 const LIST_OR_BULLET_RE =
   /^(?:[-•▪▫◦●○■□❖➤➢➣✓✔★☆*+]|\(\d{1,3}\)|\[\d{1,3}\]|\d{1,3}(?:\.\d{1,3})*[.),:/]|[፩-፼]+[.),:]|[\u1200-\u135A][.)/])\s*/u;
 const SECTION_HEADING_RE =
-  /^(?:ምዕራፍ|ክፍል|ርዕስ|ትምህርት|ክለሳ|መግቢያ|ማጠቃለያ|chapter|unit|lesson|section|part)\b/iu;
+  /^(?:ምዕራፍ|ክፍል|ርዕስ|ትምህርት|ክለሳ|መግቢያ|ማጠቃለያ|chapter|unit|lesson|section|part)(?=\s|$|:|፡)/iu;
 const STANDALONE_PAGE_NUM_RE =
   /^(?:[-–—[\]()]*\s*\d{1,4}\s*[-–—[\]()]*|(?:page|p\.?|ገጽ|ገፅ)\s*\d{1,4}(?:\s*(?:of|\/)\s*\d{1,4})?|[ivxlcdm]{1,6})$/iu;
 
