@@ -4,9 +4,10 @@ Awingi NLP Platform — SQLAlchemy ORM Data Models
 
 import uuid
 from datetime import datetime
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, event
 from sqlalchemy.orm import relationship
 from src.platform.database import Base
+from src.platform.text_utils import compute_text_hash
 
 
 class User(Base):
@@ -65,6 +66,7 @@ class Sentence(Base):
     document_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=True, index=True)
     raw_text = Column(Text, nullable=False)
     normalized_text = Column(Text, nullable=False)
+    text_hash = Column(String(64), nullable=True, index=True)
     language = Column(String(10), default="awn")
     char_count = Column(Integer, default=0)
     word_count = Column(Integer, default=0)
@@ -113,3 +115,11 @@ class AgronomicEntry(Base):
     source_document = relationship("Document", foreign_keys=[source_document_id])
     verifier = relationship("User", foreign_keys=[verified_by])
     creator = relationship("User", foreign_keys=[created_by])
+
+
+@event.listens_for(Sentence, "before_insert")
+@event.listens_for(Sentence, "before_update")
+def _sync_sentence_text_hash(mapper, connection, target) -> None:
+    """Keep indexed SHA-256 text_hash synchronized automatically on ORM writes."""
+    if target.normalized_text:
+        target.text_hash = compute_text_hash(target.normalized_text)

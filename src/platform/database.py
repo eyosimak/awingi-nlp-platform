@@ -76,6 +76,59 @@ except Exception as exc:
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+_schema_migrations_applied = False
+
+
+def ensure_schema_migrations() -> None:
+    """
+    Idempotently apply lightweight additive DDL & bounded backfills on existing DBs
+    (Neon PostgreSQL or local SQLite) before ORM queries touch new indexed columns.
+    """
+    global _schema_migrations_applied
+    if _schema_migrations_applied:
+        return
+
+    from sqlalchemy import inspect, text
+
+    try:
+        inspector = inspect(engine)
+        if inspector.has_table("documents"):
+            with engine.begin() as conn:
+                conn.execute(
+                    text("CREATE INDEX IF NOT EXISTS ix_documents_batch_id ON documents (batch_id)")
+                )
+
+        if inspector.has_table("sentences"):
+            cols = {col["name"] for col in inspector.get_columns("sentences")}
+            if "text_hash" not in cols:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE sentences ADD COLUMN text_hash VARCHAR(64)"))
+            with engine.begin() as conn:
+                conn.execute(
+                    text("CREATE INDEX IF NOT EXISTS ix_sentences_text_hash ON sentences (text_hash)")
+                )
+
+            # Bounded backfill for existing rows missing text_hash
+            from src.platform.text_utils import compute_text_hash
+
+            with engine.begin() as conn:
+                rows = conn.execute(
+                    text(
+                        "SELECT id, normalized_text FROM sentences WHERE text_hash IS NULL LIMIT 2000"
+                    )
+                ).fetchall()
+                if rows:
+                    updates = [
+                        {"row_id": r[0], "th": compute_text_hash(r[1] or "")}
+                        for r in rows
+                    ]
+                    conn.execute(
+                        text("UPDATE sentences SET text_hash = :th WHERE id = :row_id"),
+                        updates,
+                    )
+        _schema_migrations_applied = True
+    except Exception:
+        pass
 
 
 def get_db():
@@ -83,6 +136,7 @@ def get_db():
     FastAPI dependency yielding a transactional database session per request.
     Closes the session automatically upon completion.
     """
+    ensure_schema_migrations()
     db = SessionLocal()
     try:
         yield db
@@ -95,6 +149,7 @@ def init_db():
     Initialize database schema by creating all tables defined on Base metadata.
     Ensures storage directories exist.
     """
+    global _schema_migrations_applied
     try:
         from src.common.config import settings as _s
         _s.DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -102,19 +157,13 @@ def init_db():
         _s.PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
     except Exception:
         pass
-    
+
     # Import models here so Base knows about all tables before create_all
     from src.platform import models  # noqa: F401
-    
-    Base.metadata.create_all(bind=engine)
 
-    # Idempotent index creation for existing databases (e.g., Neon PostgreSQL)
-    try:
-        from sqlalchemy import text
-        with engine.begin() as conn:
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_documents_batch_id ON documents (batch_id)"))
-    except Exception:
-        pass
+    Base.metadata.create_all(bind=engine)
+    _schema_migrations_applied = False
+    ensure_schema_migrations()
 
     # Ensure initial admin exists
     try:
