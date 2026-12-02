@@ -267,9 +267,15 @@
 
             <!-- Progress Bar -->
             <div x-show="busy || progressPercent > 0" class="space-y-1.5">
-                <div class="flex justify-between text-xs text-slate-600 font-medium">
+                <div class="flex justify-between items-center text-xs text-slate-600 font-medium gap-3">
                     <span x-text="progressMessage"></span>
-                    <span class="font-mono" x-text="progressPercent + '%'"></span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="font-mono" x-text="progressPercent + '%'"></span>
+                        <button type="button" x-show="busy" @click="cancelOperation()"
+                                class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold">
+                            Cancel
+                        </button>
+                    </div>
                 </div>
                 <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                     <div class="bg-brand-600 h-2 transition-all duration-200" :style="'width: ' + progressPercent + '%'"></div>
@@ -322,7 +328,11 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer mr-2">
                         <input type="checkbox" x-model="hideDuplicates" @change="previewPage = 1" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
-                        <span>Hide duplicates in preview</span>
+                        <span>Hide duplicates</span>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer mr-2" title="Preserves all text safely in Review Flagged tab instead of discarding potential loanwords">
+                        <input type="checkbox" x-model="autoFlagAmharic" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+                        <span>Auto-flag suspected Amharic (<span class="font-mono" x-text="(summary?.suspectAmharicCount ?? 0) + (summary?.mixedLanguageCount ?? 0)"></span>)</span>
                     </label>
                     <button type="button"
                             @click="downloadJson()"
@@ -392,15 +402,28 @@
                                         <span x-text="row.wordCount"></span>w / <span x-text="row.charCount"></span>c
                                     </td>
                                     <td class="py-3 px-4 text-center">
-                                        <span x-show="!row.isDuplicate" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
-                                            Pending Ready
-                                        </span>
-                                        <span x-show="row.isDuplicate && row.duplicateSource === 'in_pdf'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
-                                            Dup (In-PDF)
-                                        </span>
-                                        <span x-show="row.isDuplicate && row.duplicateSource === 'database'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
-                                            Dup (In Corpus)
-                                        </span>
+                                        <div class="flex flex-col items-center gap-1">
+                                            <span x-show="!row.isDuplicate && row.languageClassification !== 'suspect_amharic' && row.languageClassification !== 'mixed_example'"
+                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                                                Pending Ready
+                                            </span>
+                                            <span x-show="!row.isDuplicate && row.languageClassification === 'suspect_amharic'"
+                                                  :title="'Amharic markers detected: ' + (row.amharicMarkers || []).join(', ')"
+                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-200">
+                                                Possible Amharic
+                                            </span>
+                                            <span x-show="!row.isDuplicate && row.languageClassification === 'mixed_example'"
+                                                  :title="'Awingi fidels + Amharic markers: ' + (row.amharicMarkers || []).join(', ')"
+                                                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-900 border border-sky-200">
+                                                Mixed Gloss
+                                            </span>
+                                            <span x-show="row.isDuplicate && row.duplicateSource === 'in_pdf'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                                                Dup (In-PDF)
+                                            </span>
+                                            <span x-show="row.isDuplicate && row.duplicateSource === 'database'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                                                Dup (In Corpus)
+                                            </span>
+                                        </div>
                                     </td>
                                     <td class="py-3 px-4 text-right">
                                         <button type="button" @click="removeRow(row.id)"
@@ -473,8 +496,16 @@ function pdfIngestionWidget() {
         summary: null,
         candidates: [],
         hideDuplicates: false,
+        autoFlagAmharic: true,
+        abortController: null,
         previewPage: 1,
         pageSize: 50,
+
+        cancelOperation() {
+            if (this.abortController) {
+                this.abortController.abort();
+            }
+        },
 
         get isPdfSelected() {
             return !this.selectedFile || this.selectedFile.name.toLowerCase().endsWith('.pdf');
@@ -541,6 +572,7 @@ function pdfIngestionWidget() {
             this.candidates = [];
             this.previewPage = 1;
 
+            this.abortController = new AbortController();
             try {
                 const mod = await import('/static/js/pdf-ingestion/index.mjs');
                 const result = await mod.runPdfPipeline(this.selectedFile, {
@@ -550,6 +582,7 @@ function pdfIngestionWidget() {
                     minWords: Math.max(1, Number(this.minWords || 3)),
                     maxWords: Math.max(10, Number(this.maxWords || 40)),
                     cleanPunctuation: Boolean(this.cleanPunctuation),
+                    signal: this.abortController.signal,
                     onProgress: (stage) => {
                         this.progressMessage = stage.message;
                         this.progressPercent = stage.percent;
@@ -559,11 +592,16 @@ function pdfIngestionWidget() {
                 this.summary = result.summary;
                 this.candidates = result.candidates;
             } catch (err) {
-                console.error(err);
-                this.pdfError = err?.message || 'Failed to extract PDF in browser.';
+                if (err?.name === 'AbortError' || /cancelled/i.test(err?.message || '')) {
+                    this.progressMessage = 'Extraction cancelled.';
+                } else {
+                    console.error(err);
+                    this.pdfError = err?.message || 'Failed to extract PDF in browser.';
+                }
             } finally {
                 this.busy = false;
                 this.extracting = false;
+                this.abortController = null;
             }
         },
 
@@ -600,6 +638,7 @@ function pdfIngestionWidget() {
             this.progressPercent = 5;
             this.progressMessage = 'Preparing chunked JSON upload...';
 
+            this.abortController = new AbortController();
             try {
                 const mod = await import('/static/js/pdf-ingestion/index.mjs');
                 const res = await mod.submitBatchInChunks(this.candidates, {
@@ -612,7 +651,9 @@ function pdfIngestionWidget() {
                     totalRawLines: this.summary?.totalRawLines || 0,
                     batchId: this.batchId,
                 }, {
-                    chunkSize: 150,
+                    chunkSize: 400,
+                    autoFlagAmharic: Boolean(this.autoFlagAmharic),
+                    signal: this.abortController.signal,
                     onChunkProgress: ({ chunkIndex, totalChunks, sentencesAdded }) => {
                         this.progressPercent = Math.round((chunkIndex / totalChunks) * 100);
                         this.progressMessage = `Uploaded chunk ${chunkIndex} of ${totalChunks} (${sentencesAdded} sentences saved)...`;
@@ -620,10 +661,15 @@ function pdfIngestionWidget() {
                 });
                 this.submitSuccess = res;
             } catch (err) {
-                console.error(err);
-                this.pdfError = err?.message || 'Failed to upload extracted sentences.';
+                if (err?.name === 'AbortError' || /cancelled/i.test(err?.message || '')) {
+                    this.pdfError = 'Upload cancelled cleanly.';
+                } else {
+                    console.error(err);
+                    this.pdfError = err?.message || 'Failed to upload extracted sentences.';
+                }
             } finally {
                 this.busy = false;
+                this.abortController = null;
             }
         }
     };

@@ -283,6 +283,9 @@ export async function extractPdfPages(fileOrBuffer, options = {}) {
   let totalChars = 0;
 
   for (let pageNum = startPage; pageNum <= endPage; pageNum += 1) {
+    if (options.signal?.aborted) {
+      throw new Error("Extraction cancelled by user.");
+    }
     const page = await pdfDoc.getPage(pageNum);
     const textContent = await page.getTextContent();
     const lines = reconstructPageLines(textContent.items);
@@ -300,6 +303,11 @@ export async function extractPdfPages(fileOrBuffer, options = {}) {
         endPage,
         pageNumber: pageNum,
       });
+    }
+
+    // Yield periodically to keep browser UI & Cancel controls responsive on huge PDFs
+    if ((pageNum - startPage + 1) % 5 === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
   }
 

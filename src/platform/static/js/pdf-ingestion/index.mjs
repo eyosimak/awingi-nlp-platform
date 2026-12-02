@@ -4,14 +4,20 @@
  * IngestionBatch JSON export, and chunked submission to POST /api/ingest.
  */
 
-import { cleanPages } from "./cleaner.mjs";
+import { analyzeEthiopicLanguage, cleanPages } from "./cleaner.mjs";
 import { deduplicateInMemory, markDatabaseDuplicates } from "./deduplicator.mjs";
 import { extractDocPages } from "./doc-extractor.mjs";
 import { extractDocxPages } from "./docx-extractor.mjs";
 import { extractPdfPages } from "./extractor.mjs";
 import { segmentParagraphs } from "./segmenter.mjs";
 
-export { cleanGeezPunctuation, cleanPages, computeEthiopicMetrics, normalizeGeezText } from "./cleaner.mjs";
+export {
+  analyzeEthiopicLanguage,
+  cleanGeezPunctuation,
+  cleanPages,
+  computeEthiopicMetrics,
+  normalizeGeezText,
+} from "./cleaner.mjs";
 export { deduplicateInMemory, markDatabaseDuplicates } from "./deduplicator.mjs";
 export { decodeRtfText, decodeWordBinaryDoc, extractDocPages } from "./doc-extractor.mjs";
 export { decodeXmlEntities, extractDocxPages, parseDocxXmlParagraphs } from "./docx-extractor.mjs";
@@ -106,6 +112,7 @@ export async function runDocumentPipeline(file, options = {}) {
     extraction = await extractPdfPages(file, {
       startPage: options.startPage,
       endPage: options.endPage,
+      signal: options.signal,
       onProgress: ({ currentPage, totalPages, pageNumber }) => {
         const pct = Math.min(70, Math.round(10 + (currentPage / Math.max(1, totalPages)) * 60));
         onProgress({
@@ -157,6 +164,22 @@ export async function runDocumentPipeline(file, options = {}) {
     dbDuplicatesSkipped = dbCheck.dbDuplicatesSkipped;
   }
 
+  // Non-destructive Amharic / mixed-language classification on unique candidates
+  let suspectAmharicCount = 0;
+  let mixedLanguageCount = 0;
+  finalCandidates = finalCandidates.map((c) => {
+    const langInfo = analyzeEthiopicLanguage(c.normalizedText);
+    if (!c.isDuplicate) {
+      if (langInfo.classification === "suspect_amharic") suspectAmharicCount += 1;
+      else if (langInfo.classification === "mixed_example") mixedLanguageCount += 1;
+    }
+    return {
+      ...c,
+      languageClassification: langInfo.classification,
+      amharicMarkers: langInfo.amharicMarkers,
+    };
+  });
+
   const readyItems = finalCandidates.filter((c) => !c.isDuplicate);
   const readyCount = readyItems.length;
   const avgWords =
@@ -186,6 +209,8 @@ export async function runDocumentPipeline(file, options = {}) {
       inPdfDuplicatesSkipped: inPdf.inPdfDuplicatesSkipped,
       dbDuplicatesSkipped,
       totalDuplicatesSkipped: inPdf.inPdfDuplicatesSkipped + dbDuplicatesSkipped,
+      suspectAmharicCount,
+      mixedLanguageCount,
       readyToSubmitCount: readyCount,
       avgWordsPerSentence: avgWords,
     },
@@ -250,7 +275,8 @@ export function buildIngestionBatch(candidates, metadata) {
  * }} [options]
  */
 export async function submitBatchInChunks(candidates, metadata, options = {}) {
-  const chunkSize = options.chunkSize ?? 150;
+  const chunkSize = options.chunkSize ?? 400;
+  const autoFlagAmharic = options.autoFlagAmharic ?? true;
   const onChunkProgress =
     typeof options.onChunkProgress === "function" ? options.onChunkProgress : () => {};
 
@@ -267,13 +293,18 @@ export async function submitBatchInChunks(candidates, metadata, options = {}) {
   let totalSkipped = 0;
 
   for (let i = 0; i < totalChunks; i += 1) {
+    if (options.signal?.aborted) {
+      throw new Error("Upload cancelled by user.");
+    }
     const slice = activeSentences.slice(i * chunkSize, (i + 1) * chunkSize);
     const payload = buildIngestionBatch(slice, { ...metadata, batchId });
 
-    const resp = await fetch("/api/ingest", {
+    const endpoint = `/api/ingest?auto_flag_amharic=${autoFlagAmharic ? "true" : "false"}`;
+    const resp = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: options.signal,
     });
 
     if (!resp.ok) {
