@@ -15,9 +15,47 @@ const ETHIOPIC_BLOCKS = [
 const LETTER_RE = /\p{L}/u;
 const TERMINAL_PUNCT_RE = /(?:[።፧?!:፦፤;]|፡፡|::)$/u;
 const LIST_OR_BULLET_RE =
-  /^(?:[-•▪▫◦●○■□❖➤➢➣✓✔★☆*+]|\(\d{1,3}\)|\[\d{1,3}\]|\d{1,4}[.),:/]|[፩-፼]+[.),:]|[\u1200-\u135A][.)/])\s*/u;
+  /^(?:[-•▪▫◦●○■□❖➤➢➣✓✔★☆*+]|\(\d{1,3}\)|\[\d{1,3}\]|\d{1,3}(?:\.\d{1,3})*[.),:/]|[፩-፼]+[.),:]|[\u1200-\u135A][.)/])\s*/u;
+const SECTION_HEADING_RE =
+  /^(?:ምዕራፍ|ክፍል|ርዕስ|ትምህርት|ክለሳ|መግቢያ|ማጠቃለያ|chapter|unit|lesson|section|part)\b/iu;
 const STANDALONE_PAGE_NUM_RE =
   /^(?:[-–—[\]()]*\s*\d{1,4}\s*[-–—[\]()]*|(?:page|p\.?|ገጽ|ገፅ)\s*\d{1,4}(?:\s*(?:of|\/)\s*\d{1,4})?|[ivxlcdm]{1,6})$/iu;
+
+// Ethiopic fidels distinctive to Awngi/Awingi orthography (absent in standard Amharic):
+// ጘ-ጟ (U+1318..U+131F, velar nasal ŋ / ጝ) and ቐ-ቖ (U+1248..U+1256, uvular q / ቕ)
+const AWINGI_DISTINCT_FIDEL_RE = /[\u1318-\u131F\u1248-\u1256]/u;
+
+// High-precision closed-class Amharic copulas, auxiliaries, and discourse connectors
+const AMHARIC_FUNCTION_MARKERS = new Set([
+  "ነው",
+  "ናት",
+  "ናቸው",
+  "ነበር",
+  "ነበሩ",
+  "ይሆናል",
+  "ይችላል",
+  "አለበት",
+  "የለም",
+  "አይደለም",
+  "ሆኖም",
+  "ስለሆነ",
+  "ስለዚህ",
+  "እንዲሁም",
+  "በተጨማሪም",
+  "ምክንያቱም",
+  "ለምሳሌ",
+  "ሲሆን",
+  "ከሆነ",
+  "በመሆኑ",
+  "ይህንን",
+  "ያለው",
+  "የሚል",
+  "የሚባል",
+  "የተባለ",
+  "ነገር",
+  "ማለት",
+  "ወይም",
+]);
 
 /**
  * Check whether a single character belongs to any Unicode Ethiopic block.
@@ -66,6 +104,51 @@ export function computeEthiopicMetrics(text) {
   const nonEthiopicLetters = totalLetters - ethiopicLetters;
   const ratio = totalLetters > 0 ? ethiopicLetters / totalLetters : 0;
   return { totalLetters, ethiopicLetters, nonEthiopicLetters, ratio };
+}
+
+/**
+ * Non-destructively classify whether a Ge'ez sentence contains strong Amharic
+ * explanatory framing without losing Awingi sentences that share loanwords.
+ * @param {string} text
+ * @returns {{
+ *   classification: "awingi_clean" | "mixed_example" | "suspect_amharic",
+ *   amharicMarkers: string[],
+ *   hasAwingiDistinctFidel: boolean
+ * }}
+ */
+export function analyzeEthiopicLanguage(text) {
+  if (!text) {
+    return { classification: "awingi_clean", amharicMarkers: [], hasAwingiDistinctFidel: false };
+  }
+
+  const hasAwingiDistinctFidel = AWINGI_DISTINCT_FIDEL_RE.test(text);
+  const tokens = text
+    .split(/[\s፡]+/u)
+    .map((t) => t.replace(/^[።፣፤፥፧፨.,!?;:"'()[\]{}]+|[።፣፤፥፧፨.,!?;:"'()[\]{}]+$/gu, ""))
+    .filter(Boolean);
+
+  const matched = [];
+  const seen = new Set();
+  for (const tok of tokens) {
+    if (AMHARIC_FUNCTION_MARKERS.has(tok) && !seen.has(tok)) {
+      seen.add(tok);
+      matched.push(tok);
+    }
+  }
+
+  if (matched.length >= 2) {
+    return {
+      classification: hasAwingiDistinctFidel ? "mixed_example" : "suspect_amharic",
+      amharicMarkers: matched,
+      hasAwingiDistinctFidel,
+    };
+  }
+
+  return {
+    classification: "awingi_clean",
+    amharicMarkers: matched,
+    hasAwingiDistinctFidel,
+  };
 }
 
 /**
@@ -263,7 +346,9 @@ export function rejoinWrappedLines(lines, options = {}) {
     const prevEndsTerminal = TERMINAL_PUNCT_RE.test(buffer);
     const prevWordCount = buffer.split(/\s+/).filter(Boolean).length;
     const prevLooksLikeHeading =
-      prevWordCount <= 2 && buffer.length <= 18 && !/[፣,]$/.test(buffer);
+      !/[፣,-]$/.test(buffer) &&
+      (SECTION_HEADING_RE.test(buffer) ||
+        (prevWordCount === 1 && buffer.length <= 14 && lineStartsList));
 
     if (prevEndsTerminal || lineStartsList || prevLooksLikeHeading) {
       paragraphs.push(buffer);
@@ -313,23 +398,61 @@ export function cleanPages(pagesLines, options = {}) {
 
   const { pages: noHeaderPages, strippedCount } = stripRepeatingHeadersFooters(pagesLines);
 
-  const paragraphs = [];
-  let filteredNonGeezCount = 0;
-
+  // Strip standalone page numbers per page while trimming outer page-edge blanks
+  const cleanedPages = [];
   for (const pageLines of noHeaderPages) {
     const contentLines = pageLines.filter(
       (line) => !line.trim() || !isStandalonePageNumber(line)
     );
-    const pageParagraphs = rejoinWrappedLines(contentLines, { cleanPunctuation });
-
-    for (const para of pageParagraphs) {
-      const metrics = computeEthiopicMetrics(para);
-      if (metrics.totalLetters === 0 || metrics.ratio < minEthiopicRatio) {
-        filteredNonGeezCount += 1;
-        continue;
-      }
-      paragraphs.push(para);
+    while (contentLines.length > 0 && !contentLines[0].trim()) contentLines.shift();
+    while (contentLines.length > 0 && !contentLines[contentLines.length - 1].trim()) {
+      contentLines.pop();
     }
+    if (contentLines.length > 0) {
+      cleanedPages.push(contentLines);
+    }
+  }
+
+  // Stitch pages continuously across page breaks when an unfinished sentence spans pages
+  const stitchedLines = [];
+  for (let pIdx = 0; pIdx < cleanedPages.length; pIdx += 1) {
+    const currentLines = cleanedPages[pIdx];
+    if (pIdx > 0 && stitchedLines.length > 0) {
+      const prevRaw = stitchedLines[stitchedLines.length - 1];
+      const nextRaw = currentLines[0];
+      const prevClean = cleanPunctuation
+        ? cleanGeezPunctuation(prevRaw)
+        : normalizeGeezText(prevRaw);
+      const nextClean = normalizeGeezText(nextRaw);
+
+      const shouldContinueAcrossPage =
+        Boolean(prevClean) &&
+        Boolean(nextClean) &&
+        !TERMINAL_PUNCT_RE.test(prevClean) &&
+        !SECTION_HEADING_RE.test(prevClean) &&
+        !LIST_OR_BULLET_RE.test(nextClean) &&
+        !SECTION_HEADING_RE.test(nextClean) &&
+        computeEthiopicMetrics(prevClean).ratio >= 0.5 &&
+        computeEthiopicMetrics(nextClean).ratio >= 0.5;
+
+      if (!shouldContinueAcrossPage) {
+        stitchedLines.push("");
+      }
+    }
+    stitchedLines.push(...currentLines);
+  }
+
+  const allParagraphs = rejoinWrappedLines(stitchedLines, { cleanPunctuation });
+  const paragraphs = [];
+  let filteredNonGeezCount = 0;
+
+  for (const para of allParagraphs) {
+    const metrics = computeEthiopicMetrics(para);
+    if (metrics.totalLetters === 0 || metrics.ratio < minEthiopicRatio) {
+      filteredNonGeezCount += 1;
+      continue;
+    }
+    paragraphs.push(para);
   }
 
   return {

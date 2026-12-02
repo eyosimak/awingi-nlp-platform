@@ -12,19 +12,26 @@ import {
 } from "./cleaner.mjs";
 
 const HAS_LETTER_RE = /\p{L}/u;
+const HAS_WORD_CONTENT_RE = /[\p{L}\p{N}]/u;
 const WORD_SPLIT_RE = /[\s፡]+/u;
 const PRIMARY_BOUNDARY_RE = /([።፧?!]["')\]»]?)(?=\s|\p{L}|$)/gu;
 const SECONDARY_BOUNDARY_RE = /([፤;፦])(?=\s|\p{L}|$)/gu;
 const TRAILING_NOISE_PUNCT_RE = /[,፣፤;:\-–—/|\\]+$/gu;
+const CITATION_ABBR_RE = /((?:ገጽ|ገፅ|ቁ|ምዕ|ተመ|ዓ\.ም)።)(?=\s*\d)/gu;
+const ABBR_TOKEN = "__ETH_ABBR_STOP__";
 
 /**
  * Count words in an Awingi sentence (supports ASCII whitespace and Ethiopic word-space ፡).
+ * Ignores isolated punctuation symbols.
  * @param {string} sentence
  * @returns {number}
  */
 export function countWords(sentence) {
   if (!sentence) return 0;
-  return sentence.trim().split(WORD_SPLIT_RE).filter(Boolean).length;
+  return sentence
+    .trim()
+    .split(WORD_SPLIT_RE)
+    .filter((tok) => tok && HAS_WORD_CONTENT_RE.test(tok)).length;
 }
 
 /**
@@ -85,9 +92,20 @@ export function segmentParagraphs(paragraphs, options = {}) {
       ? cleanGeezPunctuation(rawParagraph)
       : normalizeGeezText(rawParagraph);
 
-    const primaryParts = prepParagraph
+    // Protect citation markers (e.g., ገጽ። 12) before sentence boundary splitting
+    const preservedAbbrs = [];
+    const maskedParagraph = prepParagraph.replace(CITATION_ABBR_RE, (match) => {
+      const token = `${ABBR_TOKEN}${preservedAbbrs.length}__`;
+      preservedAbbrs.push(match);
+      return token;
+    });
+
+    const primaryParts = maskedParagraph
       .replace(PRIMARY_BOUNDARY_RE, "$1\n")
-      .split(/\n+/);
+      .split(/\n+/)
+      .map((part) =>
+        part.replace(/__ETH_ABBR_STOP__(\d+)__/g, (_, idx) => preservedAbbrs[Number(idx)] ?? "")
+      );
 
     // If a segment is still oversized (> maxWords), split on secondary clause boundaries (፤, ;, ፦)
     const expandedParts = [];
