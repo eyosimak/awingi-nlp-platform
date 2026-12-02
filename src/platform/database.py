@@ -81,8 +81,8 @@ _schema_migrations_applied = False
 
 def ensure_schema_migrations() -> None:
     """
-    Idempotently apply lightweight additive DDL & bounded backfills on existing DBs
-    (Neon PostgreSQL or local SQLite) before ORM queries touch new indexed columns.
+    Idempotently apply fast additive DDL on existing DBs (Neon PostgreSQL or local SQLite)
+    without blocking serverless cold starts with row-by-row backfills.
     """
     global _schema_migrations_applied
     if _schema_migrations_applied:
@@ -91,41 +91,34 @@ def ensure_schema_migrations() -> None:
     from sqlalchemy import inspect, text
 
     try:
-        inspector = inspect(engine)
-        if inspector.has_table("documents"):
+        if engine.dialect.name == "postgresql":
             with engine.begin() as conn:
                 conn.execute(
                     text("CREATE INDEX IF NOT EXISTS ix_documents_batch_id ON documents (batch_id)")
                 )
-
-        if inspector.has_table("sentences"):
-            cols = {col["name"] for col in inspector.get_columns("sentences")}
-            if "text_hash" not in cols:
-                with engine.begin() as conn:
-                    conn.execute(text("ALTER TABLE sentences ADD COLUMN text_hash VARCHAR(64)"))
-            with engine.begin() as conn:
+                conn.execute(
+                    text("ALTER TABLE sentences ADD COLUMN IF NOT EXISTS text_hash VARCHAR(64)")
+                )
                 conn.execute(
                     text("CREATE INDEX IF NOT EXISTS ix_sentences_text_hash ON sentences (text_hash)")
                 )
-
-            # Bounded backfill for existing rows missing text_hash
-            from src.platform.text_utils import compute_text_hash
-
-            with engine.begin() as conn:
-                rows = conn.execute(
-                    text(
-                        "SELECT id, normalized_text FROM sentences WHERE text_hash IS NULL LIMIT 2000"
-                    )
-                ).fetchall()
-                if rows:
-                    updates = [
-                        {"row_id": r[0], "th": compute_text_hash(r[1] or "")}
-                        for r in rows
-                    ]
+        else:
+            inspector = inspect(engine)
+            if inspector.has_table("documents"):
+                with engine.begin() as conn:
                     conn.execute(
-                        text("UPDATE sentences SET text_hash = :th WHERE id = :row_id"),
-                        updates,
+                        text("CREATE INDEX IF NOT EXISTS ix_documents_batch_id ON documents (batch_id)")
                     )
+            if inspector.has_table("sentences"):
+                cols = {col["name"] for col in inspector.get_columns("sentences")}
+                if "text_hash" not in cols:
+                    with engine.begin() as conn:
+                        conn.execute(text("ALTER TABLE sentences ADD COLUMN text_hash VARCHAR(64)"))
+                with engine.begin() as conn:
+                    conn.execute(
+                        text("CREATE INDEX IF NOT EXISTS ix_sentences_text_hash ON sentences (text_hash)")
+                    )
+
         _schema_migrations_applied = True
     except Exception:
         pass
