@@ -9,15 +9,20 @@ import {
   cleanGeezPunctuation,
   computeEthiopicMetrics,
   normalizeGeezText,
+  SECTION_HEADING_RE,
+  SENTENCE_END_RE,
 } from "./cleaner.mjs";
 
 const HAS_LETTER_RE = /\p{L}/u;
 const HAS_WORD_CONTENT_RE = /[\p{L}\p{N}]/u;
 const WORD_SPLIT_RE = /[\s፡]+/u;
-const PRIMARY_BOUNDARY_RE = /([።፧?!]["')\]»]?)(?=\s|\p{L}|$)/gu;
+const PRIMARY_BOUNDARY_RE = /([።፧?!]["')\]»\u201D\u2019]?)(?=\s|\p{L}|$)/gu;
 const SECONDARY_BOUNDARY_RE = /([፤;፦])(?=\s|\p{L}|$)/gu;
 const TRAILING_NOISE_PUNCT_RE = /[,፣፤;:\-–—/|\\]+$/gu;
 const CITATION_ABBR_RE = /((?:ገጽ|ገፅ|ቁ|ምዕ|ተመ|ዓ\.ም)።)(?=\s*\d)/gu;
+const QUOTE_END_RE = /[።፧?!]["'\u201D\u2019»]$/u;
+const BILINGUAL_GLOSS_TITLE_RE =
+  /(?:\([A-Za-z][^)]{1,80}\)|\/[A-Za-z\u1200-\u135A][^/]{1,80}\/)\s*$/u;
 const ABBR_TOKEN = "__ETH_ABBR_STOP__";
 
 /**
@@ -60,18 +65,50 @@ function finalizeSentence(text, cleanPunctuation) {
 }
 
 /**
+ * Determine whether a candidate segment is textbook boilerplate, a standalone
+ * heading/title, a TOC residual, or a short unpunctuated phrase rather than a sentence.
+ * @param {string} text
+ * @param {number} wordCount
+ * @param {Set<string> | undefined} headingTexts
+ * @returns {boolean}
+ */
+function isTextbookTitleOrBoilerplate(text, wordCount, headingTexts) {
+  if (!text) return true;
+  if (headingTexts && headingTexts.has(text)) return true;
+
+  const hasTerminalStop = SENTENCE_END_RE.test(text);
+  if (hasTerminalStop) return false;
+
+  if (SECTION_HEADING_RE.test(text)) return true;
+  if (/\s\d{1,3}$/.test(text) && wordCount <= 16) return true;
+  if (BILINGUAL_GLOSS_TITLE_RE.test(text) && wordCount <= 12) return true;
+
+  // Short unpunctuated phrases (< 8 words) without year citations are almost always
+  // titles, headers, or incomplete list labels in textbook extractions.
+  if (wordCount < 8 && !/\([^)]*\b(?:19|20)\d{2}\b[^)]*\)$/.test(text)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Segment cleaned paragraphs into validated Awingi sentence objects.
  * @param {string[]} paragraphs
  * @param {{
  *   minWords?: number,
  *   maxWords?: number,
  *   minEthiopicRatio?: number,
- *   cleanPunctuation?: boolean
+ *   cleanPunctuation?: boolean,
+ *   filterTextbookNoise?: boolean,
+ *   requireTerminalPunctuation?: boolean,
+ *   headingTexts?: Set<string>
  * }} [options]
  * @returns {{
  *   sentences: Array<{ rawText: string, normalizedText: string, wordCount: number, charCount: number }>,
  *   filteredFragmentCount: number,
- *   filteredOverlongCount: number
+ *   filteredOverlongCount: number,
+ *   filteredTextbookCount: number
  * }}
  */
 export function segmentParagraphs(paragraphs, options = {}) {
@@ -79,10 +116,14 @@ export function segmentParagraphs(paragraphs, options = {}) {
   const maxWords = options.maxWords ?? 40;
   const minEthiopicRatio = options.minEthiopicRatio ?? 0.7;
   const cleanPunctuation = options.cleanPunctuation ?? true;
+  const filterTextbookNoise = options.filterTextbookNoise ?? true;
+  const requireTerminalPunctuation = options.requireTerminalPunctuation ?? false;
+  const headingTexts = options.headingTexts instanceof Set ? options.headingTexts : undefined;
 
   const sentences = [];
   let filteredFragmentCount = 0;
   let filteredOverlongCount = 0;
+  let filteredTextbookCount = 0;
 
   for (const rawParagraph of paragraphs || []) {
     if (!rawParagraph || !rawParagraph.trim()) continue;
@@ -100,12 +141,32 @@ export function segmentParagraphs(paragraphs, options = {}) {
       return token;
     });
 
-    const primaryParts = maskedParagraph
+    const rawPrimaryParts = maskedParagraph
       .replace(PRIMARY_BOUNDARY_RE, "$1\n")
       .split(/\n+/)
       .map((part) =>
-        part.replace(/__ETH_ABBR_STOP__(\d+)__/g, (_, idx) => preservedAbbrs[Number(idx)] ?? "")
-      );
+        part
+          .replace(/__ETH_ABBR_STOP__(\d+)__/g, (_, idx) => preservedAbbrs[Number(idx)] ?? "")
+          .trim()
+      )
+      .filter(Boolean);
+
+    // Re-attach short attribution verbs directly following quoted speech (e.g. '". ናማ ጌላፄ።')
+    const primaryParts = [];
+    for (let i = 0; i < rawPrimaryParts.length; i += 1) {
+      const curr = rawPrimaryParts[i];
+      if (
+        QUOTE_END_RE.test(curr) &&
+        i + 1 < rawPrimaryParts.length &&
+        countWords(rawPrimaryParts[i + 1]) <= 4 &&
+        SENTENCE_END_RE.test(rawPrimaryParts[i + 1])
+      ) {
+        primaryParts.push(`${curr} ${rawPrimaryParts[i + 1]}`);
+        i += 1;
+      } else {
+        primaryParts.push(curr);
+      }
+    }
 
     // If a segment is still oversized (> maxWords), split on secondary clause boundaries (፤, ;, ፦)
     const expandedParts = [];
@@ -147,6 +208,19 @@ export function segmentParagraphs(paragraphs, options = {}) {
         continue;
       }
 
+      if (requireTerminalPunctuation && !SENTENCE_END_RE.test(normalizedText)) {
+        filteredTextbookCount += 1;
+        continue;
+      }
+
+      if (
+        filterTextbookNoise &&
+        isTextbookTitleOrBoilerplate(normalizedText, wordCount, headingTexts)
+      ) {
+        filteredTextbookCount += 1;
+        continue;
+      }
+
       sentences.push({
         rawText,
         normalizedText,
@@ -156,5 +230,5 @@ export function segmentParagraphs(paragraphs, options = {}) {
     }
   }
 
-  return { sentences, filteredFragmentCount, filteredOverlongCount };
+  return { sentences, filteredFragmentCount, filteredOverlongCount, filteredTextbookCount };
 }

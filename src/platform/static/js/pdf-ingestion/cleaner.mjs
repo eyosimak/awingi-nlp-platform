@@ -13,11 +13,20 @@ const ETHIOPIC_BLOCKS = [
 ];
 
 const LETTER_RE = /\p{L}/u;
-const TERMINAL_PUNCT_RE = /(?:[።፧?!:፦፤;]|፡፡|::)$/u;
+const TERMINAL_PUNCT_RE = /(?:[።፧?!:፦፤;]|፡፡|::)["')\]»\u201D\u2019]?$/u;
+export const SENTENCE_END_RE = /(?:[።፧?!]|፡፡|::)["')\]»\u201D\u2019]?$/u;
+const MULTI_LEVEL_NUMBER_RE = /^\d{1,3}(?:\.\d{1,3})+\.?(?=\s|$)/u;
 const LIST_OR_BULLET_RE =
-  /^(?:[-•▪▫◦●○■□❖➤➢➣✓✔★☆*+]|\(\d{1,3}\)|\[\d{1,3}\]|\d{1,3}(?:\.\d{1,3})*[.),:/]|[፩-፼]+[.),:]|[\u1200-\u135A][.)/])\s*/u;
-const SECTION_HEADING_RE =
-  /^(?:ምዕራፍ|ክፍል|ርዕስ|ትምህርት|ክለሳ|መግቢያ|ማጠቃለያ|chapter|unit|lesson|section|part)(?=\s|$|:|፡)/iu;
+  /^(?:[-•▪▫◦●○■□❖➤➢➣✓✔★☆*+]|\(\d{1,3}\)|\[\d{1,3}\]|\d{1,3}(?:\.\d{1,3})+\.?|\d{1,3}[.),:/]|[፩-፼]+[.),:]|[\u1200-\u135A][.)/])\s*/u;
+export const SECTION_HEADING_RE =
+  /^(?:ምዕራፍ|ክፍል|ርዕስ|ትምህርት|ትምህርቲ|ክለሳ|መግቢያ|ማጠቃለያ|ፋንቲቲ|ፊንቲቲ|ክንቲ|ቴግባር|ዋቢ|ቲክሊልፂ|ቲክሉሌፂ|ምልኻቲ|ጉሊሉ|ማውጫ|ይዘት|ፌሽፂ|ፍሽፂ|chapter|unit|lesson|section|part)(?=\s|$|:|፡|።)/iu;
+const TOC_HEADER_RE = /^(?:ማውጫ|ይዘት|ፌሽፂ|ፍሽፂ(?:\s+ፍን)?|እምካ\s+ፌን|(?:table\s+of\s+)?contents):?$/iu;
+const TOC_LEADER_RE = /(?:\.{3,}|…+|_+|\s-{3,})\s*(?:\d{1,4}|[ivxlcdm]{1,6})\s*$/iu;
+const TOC_TRAILING_PAGE_RE = /\s\d{1,3}\s*$/u;
+const COVER_OR_CREDIT_RE =
+  /(?:ዩንቨርሲቲ|ዩኒቨርሲቲ|ኮሌጅ|ኮርሱ|ክሬዱቱ|ኤዲተር|ቴርሳንቲ|ቴርሳንታ|አሬማንትካ|ም\.ኣ|ም\.ዓ|\b(?:ELAW|CHr\.?|MA\s+in|BA\s+in|Workshop|Folklore|Applied\s+Linguistics|TEFL|ISBN|ISSN)\b)/iu;
+const BILINGUAL_GLOSS_TAIL_RE =
+  /(?:\([A-Za-z][^)]{1,80}\)|\/[A-Za-z\u1200-\u135A][^/]{1,80}\/)\s*$/u;
 const STANDALONE_PAGE_NUM_RE =
   /^(?:[-–—[\]()]*\s*\d{1,4}\s*[-–—[\]()]*|(?:page|p\.?|ገጽ|ገፅ)\s*\d{1,4}(?:\s*(?:of|\/)\s*\d{1,4})?|[ivxlcdm]{1,6})$/iu;
 
@@ -312,6 +321,223 @@ export function stripRepeatingHeadersFooters(pagesLines) {
 }
 
 /**
+ * Determine whether a line looks like a Table of Contents (TOC) entry or page-indexed title.
+ * @param {string} rawLine
+ * @returns {boolean}
+ */
+export function isTocLine(rawLine) {
+  const norm = normalizeGeezText(rawLine);
+  if (!norm) return false;
+  if (TOC_LEADER_RE.test(norm)) return true;
+  if (SENTENCE_END_RE.test(norm)) return false;
+
+  const words = norm.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length > 18) return false;
+  if (!TOC_TRAILING_PAGE_RE.test(norm)) return false;
+
+  // Guard against real citations ending in parenthetical years or prose prepositions
+  if (/\(\s*\d{4}\s*\)$/.test(norm)) return false;
+
+  const stripped = norm.replace(LIST_OR_BULLET_RE, "").trim();
+  if (
+    MULTI_LEVEL_NUMBER_RE.test(norm) ||
+    /^\d{1,2}\s+\p{L}/u.test(norm) ||
+    SECTION_HEADING_RE.test(stripped) ||
+    BILINGUAL_GLOSS_TAIL_RE.test(norm.replace(TOC_TRAILING_PAGE_RE, "").trim())
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Determine whether an unpunctuated line has a short page-number suffix suitable for cluster TOC matching.
+ * @param {string} line
+ * @returns {boolean}
+ */
+function hasTocClusterSignal(line) {
+  const norm = normalizeGeezText(line);
+  if (!norm) return false;
+  if (isTocLine(norm)) return true;
+  if (SENTENCE_END_RE.test(norm)) return false;
+  const words = norm.split(/\s+/).filter(Boolean);
+  return words.length >= 2 && words.length <= 16 && TOC_TRAILING_PAGE_RE.test(norm);
+}
+
+/**
+ * Detect whether a standalone unpunctuated line looks like a heading, section title,
+ * or bilingual gloss header rather than running prose.
+ * @param {string} rawLine
+ * @param {string} [nextRawLine]
+ * @returns {boolean}
+ */
+export function isHeadingCandidateLine(rawLine, nextRawLine = "", prevRawLine = "") {
+  const raw = normalizeGeezText(rawLine);
+  if (!raw) return false;
+  if (SENTENCE_END_RE.test(raw)) return false;
+  if (/[,፣-]$/.test(raw)) return false;
+
+  const noPrefix = raw.replace(LIST_OR_BULLET_RE, "").trim();
+  if (MULTI_LEVEL_NUMBER_RE.test(raw) || SECTION_HEADING_RE.test(noPrefix)) {
+    return true;
+  }
+
+  const words = noPrefix.split(/\s+/).filter(Boolean);
+  if (words.length <= 8 && BILINGUAL_GLOSS_TAIL_RE.test(noPrefix)) {
+    return true;
+  }
+
+  const nextNorm = normalizeGeezText(nextRawLine);
+  if (words.length === 1 && raw.length <= 14 && LIST_OR_BULLET_RE.test(nextNorm)) {
+    return true;
+  }
+
+  // Only treat an unpunctuated short line before a blank gap as a standalone title if it did
+  // NOT continue an unfinished wrapped line immediately above it.
+  const prevNorm = normalizeGeezText(prevRawLine);
+  const startedCleanly = !prevNorm || TERMINAL_PUNCT_RE.test(prevNorm);
+  if (startedCleanly && words.length >= 2 && words.length <= 6 && !nextNorm && !/[።፧?!]$/.test(noPrefix)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Strip front-matter cover/editorial credits and Table of Contents blocks across
+ * both single-page (.doc/.docx) and multi-page (.pdf) extracted lines.
+ * @param {string[][]} pagesLines
+ * @returns {{ pages: string[][], strippedCount: number }}
+ */
+export function stripTocAndFrontMatter(pagesLines) {
+  if (!pagesLines || pagesLines.length === 0) {
+    return { pages: [], strippedCount: 0 };
+  }
+
+  // Flatten with (pageIdx, lineIdx) coordinates so TOC cluster detection works identically
+  // whether a document is 1 logical page (.doc/.docx) or 120 pages (.pdf).
+  const flat = [];
+  for (let p = 0; p < pagesLines.length; p += 1) {
+    const lines = pagesLines[p] || [];
+    for (let l = 0; l < lines.length; l += 1) {
+      flat.push({ p, text: lines[l] });
+    }
+  }
+
+  const drop = new Uint8Array(flat.length);
+
+  // 1. Mark explicit TOC lines & standalone dot-leader lines immediately
+  for (let i = 0; i < flat.length; i += 1) {
+    const norm = normalizeGeezText(flat[i].text);
+    if (!norm) continue;
+    if (TOC_LEADER_RE.test(norm) || isTocLine(norm)) {
+      drop[i] = 1;
+    }
+  }
+
+  // 2. Detect contiguous TOC blocks (windows containing >= 3 TOC-tailed lines)
+  const nonEmptyIdx = [];
+  for (let i = 0; i < flat.length; i += 1) {
+    if (normalizeGeezText(flat[i].text)) nonEmptyIdx.push(i);
+  }
+
+  let runStart = 0;
+  while (runStart < nonEmptyIdx.length) {
+    const firstFlat = flat[nonEmptyIdx[runStart]];
+    if (!hasTocClusterSignal(firstFlat.text) && !TOC_HEADER_RE.test(normalizeGeezText(firstFlat.text))) {
+      runStart += 1;
+      continue;
+    }
+
+    let runEnd = runStart;
+    let tocHits = hasTocClusterSignal(firstFlat.text) ? 1 : 0;
+    let gapNonToc = 0;
+
+    for (let k = runStart + 1; k < nonEmptyIdx.length; k += 1) {
+      const candidateText = normalizeGeezText(flat[nonEmptyIdx[k]].text);
+      const isProse =
+        SENTENCE_END_RE.test(candidateText) && candidateText.split(/\s+/).length >= 6;
+      if (isProse) break;
+
+      if (hasTocClusterSignal(candidateText) || TOC_HEADER_RE.test(candidateText)) {
+        tocHits += 1;
+        gapNonToc = 0;
+        runEnd = k;
+      } else {
+        gapNonToc += 1;
+        // Allow at most 2 wrapped title continuation / category lines between TOC entries
+        if (gapNonToc > 2 || candidateText.split(/\s+/).length > 10) {
+          break;
+        }
+      }
+    }
+
+    if (tocHits >= 3) {
+      // Include immediate preceding TOC header label if adjacent
+      if (runStart > 0) {
+        const prevNorm = normalizeGeezText(flat[nonEmptyIdx[runStart - 1]].text);
+        if (TOC_HEADER_RE.test(prevNorm)) {
+          drop[nonEmptyIdx[runStart - 1]] = 1;
+        }
+      }
+      for (let k = runStart; k <= runEnd; k += 1) {
+        drop[nonEmptyIdx[k]] = 1;
+      }
+      runStart = runEnd + 1;
+    } else {
+      runStart += 1;
+    }
+  }
+
+  // 3. Cover page & course/editorial credits before the first real prose sentence or TOC
+  let firstProsePos = nonEmptyIdx.length;
+  for (let k = 0; k < Math.min(nonEmptyIdx.length, 90); k += 1) {
+    const norm = normalizeGeezText(flat[nonEmptyIdx[k]].text);
+    if (SENTENCE_END_RE.test(norm)) {
+      firstProsePos = k;
+      break;
+    }
+  }
+
+  // Only treat the opening page (p === coverPage) before the first prose/TOC block as cover metadata
+  const coverPage = nonEmptyIdx.length > 0 ? flat[nonEmptyIdx[0]].p : 0;
+  let hasCreditMarkers = false;
+  let coverEndPos = 0;
+  for (let k = 0; k < firstProsePos; k += 1) {
+    const entry = flat[nonEmptyIdx[k]];
+    if (entry.p !== coverPage || drop[nonEmptyIdx[k]]) break;
+    coverEndPos = k + 1;
+    if (COVER_OR_CREDIT_RE.test(entry.text)) {
+      hasCreditMarkers = true;
+    }
+  }
+  if (hasCreditMarkers) {
+    for (let k = 0; k < coverEndPos; k += 1) {
+      const idx = nonEmptyIdx[k];
+      const norm = normalizeGeezText(flat[idx].text);
+      // Leave pure-English front-matter lines to the Ge'ez script filter so
+      // `filteredNonGeezCount` accurately accounts for non-Ethiopic noise.
+      if (!SENTENCE_END_RE.test(norm) && computeEthiopicMetrics(norm).ratio >= 0.4) {
+        drop[idx] = 1;
+      }
+    }
+  }
+
+  // Rebuild page arrays cleanly preserving paragraph breaks
+  const outPages = pagesLines.map(() => []);
+  let strippedCount = 0;
+  for (let i = 0; i < flat.length; i += 1) {
+    if (drop[i]) {
+      strippedCount += 1;
+      continue;
+    }
+    outPages[flat[i].p].push(flat[i].text);
+  }
+
+  return { pages: outPages, strippedCount };
+}
+
+/**
  * Rejoin soft-wrapped prose lines inside a single page into coherent paragraphs.
  * Respects vertical blank-line breaks, terminal punctuation, short headings,
  * and list items to avoid merging unrelated lines into overly long sentences.
@@ -321,60 +547,82 @@ export function stripRepeatingHeadersFooters(pagesLines) {
  */
 export function rejoinWrappedLines(lines, options = {}) {
   const shouldCleanPunct = options.cleanPunctuation ?? true;
+  const headingTexts = options.headingTexts instanceof Set ? options.headingTexts : null;
   const paragraphs = [];
   let buffer = "";
+  let bufferIsHeading = false;
 
-  for (const rawLine of lines) {
-    const trimmed = normalizeGeezText(rawLine);
-    if (!trimmed) {
-      if (buffer) {
-        paragraphs.push(buffer);
-        buffer = "";
+  const flushBuffer = () => {
+    if (!buffer) return;
+    const finalized = shouldCleanPunct ? cleanGeezPunctuation(buffer) : normalizeGeezText(buffer);
+    if (finalized) {
+      paragraphs.push(finalized);
+      if (bufferIsHeading && headingTexts) {
+        headingTexts.add(finalized);
       }
+    }
+    buffer = "";
+    bufferIsHeading = false;
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = normalizeGeezText(lines[i]);
+    if (!trimmed) {
+      flushBuffer();
       continue;
     }
 
+    // Ignore decorative divider lines (e.g. "..........", "-----") without merging prose across them
+    if (!/[\p{L}\p{N}]/u.test(trimmed)) {
+      flushBuffer();
+      continue;
+    }
+
+    const prevTrimmed = i > 0 ? lines[i - 1] : "";
+    const nextTrimmed = i + 1 < lines.length ? lines[i + 1] : "";
     const lineStartsList = LIST_OR_BULLET_RE.test(trimmed);
-    const cleanedLine = shouldCleanPunct ? cleanGeezPunctuation(trimmed) : trimmed;
-    if (!cleanedLine) continue;
+    const lineIsHeading = isHeadingCandidateLine(trimmed, nextTrimmed, prevTrimmed);
+
+    // Strip bullet/numbering prefix per item cleanly while preserving leading "(" citations like "(1999፣ 299)"
+    let lineText = trimmed;
+    if (shouldCleanPunct && lineStartsList) {
+      lineText = lineText.replace(LIST_OR_BULLET_RE, "").trim();
+      lineText = lineText.replace(LIST_OR_BULLET_RE, "").trim();
+    }
+    if (!lineText) continue;
 
     if (!buffer) {
-      buffer = cleanedLine;
+      buffer = lineText;
+      bufferIsHeading = lineIsHeading;
       continue;
     }
 
     const prevEndsTerminal = TERMINAL_PUNCT_RE.test(buffer);
-    const prevWordCount = buffer.split(/\s+/).filter(Boolean).length;
-    const prevLooksLikeHeading =
-      !/[፣,-]$/.test(buffer) &&
-      (SECTION_HEADING_RE.test(buffer) ||
-        (prevWordCount === 1 && buffer.length <= 14 && lineStartsList));
-
-    if (prevEndsTerminal || lineStartsList || prevLooksLikeHeading) {
-      paragraphs.push(buffer);
-      buffer = cleanedLine;
+    if (prevEndsTerminal || lineStartsList || bufferIsHeading || lineIsHeading) {
+      flushBuffer();
+      buffer = lineText;
+      bufferIsHeading = lineIsHeading;
     } else if (buffer.endsWith("-") && !buffer.endsWith(" -")) {
-      buffer = buffer.slice(0, -1) + cleanedLine;
+      buffer = buffer.slice(0, -1) + lineText;
     } else {
-      buffer = `${buffer} ${cleanedLine}`;
+      buffer = `${buffer} ${lineText}`;
     }
   }
 
-  if (buffer) {
-    paragraphs.push(buffer);
-  }
-
+  flushBuffer();
   return paragraphs;
 }
 
 /**
- * Clean extracted pages, strip layout noise, rejoin wrapped lines, and filter out
+ * Clean extracted pages, strip layout/TOC/cover noise, rejoin wrapped lines, and filter out
  * non-Ge'ez / English blocks below `minEthiopicRatio`.
  * @param {string[][]} pagesLines
- * @param {{ minEthiopicRatio?: number, cleanPunctuation?: boolean }} [options]
+ * @param {{ minEthiopicRatio?: number, cleanPunctuation?: boolean, filterTextbookNoise?: boolean }} [options]
  * @returns {{
  *   paragraphs: string[],
+ *   headingTexts: Set<string>,
  *   filteredNonGeezCount: number,
+ *   filteredTextbookNoiseCount: number,
  *   strippedHeadersFootersCount: number,
  *   totalRawLines: number,
  *   totalRawCharacters: number
@@ -383,6 +631,7 @@ export function rejoinWrappedLines(lines, options = {}) {
 export function cleanPages(pagesLines, options = {}) {
   const minEthiopicRatio = options.minEthiopicRatio ?? 0.7;
   const cleanPunctuation = options.cleanPunctuation ?? true;
+  const filterTextbookNoise = options.filterTextbookNoise ?? true;
 
   let totalRawLines = 0;
   let totalRawCharacters = 0;
@@ -398,9 +647,13 @@ export function cleanPages(pagesLines, options = {}) {
 
   const { pages: noHeaderPages, strippedCount } = stripRepeatingHeadersFooters(pagesLines);
 
+  const tocCleaned = filterTextbookNoise
+    ? stripTocAndFrontMatter(noHeaderPages)
+    : { pages: noHeaderPages, strippedCount: 0 };
+
   // Strip standalone page numbers per page while trimming outer page-edge blanks
   const cleanedPages = [];
-  for (const pageLines of noHeaderPages) {
+  for (const pageLines of tocCleaned.pages) {
     const contentLines = pageLines.filter(
       (line) => !line.trim() || !isStandalonePageNumber(line)
     );
@@ -425,13 +678,14 @@ export function cleanPages(pagesLines, options = {}) {
         : normalizeGeezText(prevRaw);
       const nextClean = normalizeGeezText(nextRaw);
 
+      const prevOfPrev = stitchedLines.length >= 2 ? stitchedLines[stitchedLines.length - 2] : "";
       const shouldContinueAcrossPage =
         Boolean(prevClean) &&
         Boolean(nextClean) &&
         !TERMINAL_PUNCT_RE.test(prevClean) &&
-        !SECTION_HEADING_RE.test(prevClean) &&
+        !isHeadingCandidateLine(prevRaw, nextRaw, prevOfPrev) &&
         !LIST_OR_BULLET_RE.test(nextClean) &&
-        !SECTION_HEADING_RE.test(nextClean) &&
+        !isHeadingCandidateLine(nextRaw, currentLines[1] || "", "") &&
         computeEthiopicMetrics(prevClean).ratio >= 0.5 &&
         computeEthiopicMetrics(nextClean).ratio >= 0.5;
 
@@ -442,7 +696,8 @@ export function cleanPages(pagesLines, options = {}) {
     stitchedLines.push(...currentLines);
   }
 
-  const allParagraphs = rejoinWrappedLines(stitchedLines, { cleanPunctuation });
+  const headingTexts = new Set();
+  const allParagraphs = rejoinWrappedLines(stitchedLines, { cleanPunctuation, headingTexts });
   const paragraphs = [];
   let filteredNonGeezCount = 0;
 
@@ -457,7 +712,9 @@ export function cleanPages(pagesLines, options = {}) {
 
   return {
     paragraphs,
+    headingTexts,
     filteredNonGeezCount,
+    filteredTextbookNoiseCount: tocCleaned.strippedCount,
     strippedHeadersFootersCount: strippedCount,
     totalRawLines,
     totalRawCharacters,
