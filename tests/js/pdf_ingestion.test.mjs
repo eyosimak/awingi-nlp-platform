@@ -445,3 +445,97 @@ test("submitBatchInChunks batches up to 400 unique sentences per request by defa
     globalThis.fetch = origFetch;
   }
 });
+
+test("strips hierarchical section prefixes cleanly without orphan digits", () => {
+  assert.equal(cleanGeezPunctuation("1.1.2 እንዲራይ ፃፉናው?"), "እንዲራይ ፃፉናው?");
+  assert.equal(cleanGeezPunctuation("2.2.1. ይዎት ታሪኮ ፃፉጙ ትክም"), "ይዎት ታሪኮ ፃፉጙ ትክም");
+});
+
+test("cleanPages and segmentParagraphs suppress PDF dot-leader TOCs, DOC TOC blocks, and cover credits", async () => {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip();
+  zip.file(
+    "word/document.xml",
+    `<?xml version="1.0" encoding="UTF-8"?>
+    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:body>
+        <w:p><w:r><w:t>እንጃቢሪ ዩንቨርሲቲ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ኮርሱ ይዝኩት፡ 2CHr.</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ፍሽፂ ፍን</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ፋንቲቲ ላኹ 4</w:t></w:r></w:p>
+        <w:p><w:r><w:t>1.1. ታሪክ ልቦሌዳው ዳሲሲ 7</w:t></w:r></w:p>
+        <w:p><w:r><w:t>3 ስራስራው ልግሱ አችስታ ፁፍፅንታ 19</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ዋቢ መጽሕፍት 88</w:t></w:r></w:p>
+        <w:p><w:r><w:t>1.1.2 ታሪክ ልቦሌድኩ አይኔትካ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ፄጌሮ ኬሴትጝ (Imaging)</w:t></w:r></w:p>
+        <w:p><w:r><w:t>አዊ አገውኺ ቁትርስ ብስታ አንትርስ።</w:t></w:r></w:p>
+      </w:body>
+    </w:document>`
+  );
+
+  const buf = await zip.generateAsync({ type: "uint8array" });
+  const docResult = await runDocumentPipeline(buf, { filename: "module.docx", skipDbCheck: true });
+
+  assert.deepEqual(
+    docResult.candidates.map((c) => c.normalizedText),
+    ["አዊ አገውኺ ቁትርስ ብስታ አንትርስ።"]
+  );
+  assert.ok(docResult.summary.filteredTextbookNoiseCount >= 6);
+
+  // Also test multi-page PDF dot-leader TOC with wrapped lines
+  const pdfPages = [
+    [
+      "ፌሽፂ",
+      "ፊንቲቲ ሊኹ .................................................. 1",
+      "ፋቴራ-ፁፌ (Creative",
+      "writing) .................................................... 2",
+      "1.2.1 ጋው ሌቦላዴ ፋቴራ ፁፌ (non-fiction) .......... 4",
+    ],
+    [
+      "ድንኽዋ ክዳ አገውኺ ጝና ቕርፅ ፅንስ።",
+    ],
+  ];
+  const cleanedPdf = cleanPages(pdfPages, { minEthiopicRatio: 0.7 });
+  const segPdf = segmentParagraphs(cleanedPdf.paragraphs, { headingTexts: cleanedPdf.headingTexts });
+  assert.deepEqual(
+    segPdf.sentences.map((s) => s.normalizedText),
+    ["ድንኽዋ ክዳ አገውኺ ጝና ቕርፅ ፅንስ።"]
+  );
+});
+
+test("preserves wrapped parenthetical citations, quote attributions, and enforces strict terminal mode", () => {
+  const pages = [
+    [
+      "ግትም ፅንታኻዲ ጁዋንኩ ጉዲይካ ዱጋና። ብርሃኑ",
+      "(1999፣ 299) ፄጌሮ ካንታውስ \"አዊ አገውኺ ቁትርስ።\" ናማ ጌላፄ።",
+    ],
+  ];
+
+  const cleaned = cleanPages(pages, { minEthiopicRatio: 0.7 });
+  const defaultSeg = segmentParagraphs(cleaned.paragraphs, {
+    minWords: 3,
+    headingTexts: cleaned.headingTexts,
+  });
+
+  assert.deepEqual(
+    defaultSeg.sentences.map((s) => s.normalizedText),
+    [
+      "ግትም ፅንታኻዲ ጁዋንኩ ጉዲይካ ዱጋና።",
+      'ብርሃኑ (1999፣ 299) ፄጌሮ ካንታውስ "አዊ አገውኺ ቁትርስ።" ናማ ጌላፄ።',
+    ]
+  );
+
+  // Strict terminal mode drops unpunctuated >=8 word fragments while smart mode preserves them
+  const unpunctuatedLong = "አዊ አገውኺ ቁትርስ ብስታ አንትርስ ጝና ቕርፅ ፅንስ ድንኽዋ ክዳ";
+  const smartRes = segmentParagraphs([unpunctuatedLong], {
+    filterTextbookNoise: true,
+    requireTerminalPunctuation: false,
+  });
+  const strictRes = segmentParagraphs([unpunctuatedLong], {
+    filterTextbookNoise: true,
+    requireTerminalPunctuation: true,
+  });
+  assert.equal(smartRes.sentences.length, 1);
+  assert.equal(strictRes.sentences.length, 0);
+  assert.equal(strictRes.filteredTextbookCount, 1);
+});

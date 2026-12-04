@@ -237,6 +237,8 @@ async def test_ingest_pdf_ui_and_vendor_assets_served(client: AsyncClient):
         asset_resp = await client.get(asset_path)
         assert asset_resp.status_code == 200, f"Missing static asset: {asset_path}"
     assert "Auto-flag suspected Amharic" in ingest_resp.text
+    assert "Filter TOC, cover credits" in ingest_resp.text
+    assert "Require ending punctuation" in ingest_resp.text
 
 
 @pytest.mark.asyncio
