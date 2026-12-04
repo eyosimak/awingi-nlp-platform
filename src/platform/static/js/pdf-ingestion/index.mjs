@@ -16,7 +16,10 @@ export {
   cleanGeezPunctuation,
   cleanPages,
   computeEthiopicMetrics,
+  isHeadingCandidateLine,
+  isTocLine,
   normalizeGeezText,
+  stripTocAndFrontMatter,
 } from "./cleaner.mjs";
 export { deduplicateInMemory, markDatabaseDuplicates } from "./deduplicator.mjs";
 export { decodeRtfText, decodeWordBinaryDoc, extractDocPages } from "./doc-extractor.mjs";
@@ -94,6 +97,8 @@ export async function runDocumentPipeline(file, options = {}) {
   const minWords = options.minWords ?? 3;
   const maxWords = options.maxWords ?? 40;
   const cleanPunctuation = options.cleanPunctuation ?? true;
+  const filterTextbookNoise = options.filterTextbookNoise ?? true;
+  const requireTerminalPunctuation = options.requireTerminalPunctuation ?? false;
   const docFormat = detectDocumentFormat(file, options.filename);
 
   let extraction;
@@ -133,6 +138,7 @@ export async function runDocumentPipeline(file, options = {}) {
   const cleaned = cleanPages(extraction.pagesLines, {
     minEthiopicRatio,
     cleanPunctuation,
+    filterTextbookNoise,
   });
 
   onProgress({
@@ -146,6 +152,9 @@ export async function runDocumentPipeline(file, options = {}) {
     maxWords,
     minEthiopicRatio,
     cleanPunctuation,
+    filterTextbookNoise,
+    requireTerminalPunctuation,
+    headingTexts: cleaned.headingTexts,
   });
 
   const inPdf = deduplicateInMemory(segmented.sentences);
@@ -200,6 +209,8 @@ export async function runDocumentPipeline(file, options = {}) {
       totalEthiopicLetters: extraction.totalEthiopicLetters,
       scannedOrLegacyWarning: extraction.scannedOrLegacyWarning,
       strippedHeadersFootersCount: cleaned.strippedHeadersFootersCount,
+      filteredTextbookNoiseCount:
+        (cleaned.filteredTextbookNoiseCount || 0) + (segmented.filteredTextbookCount || 0),
       filteredNonGeezCount:
         cleaned.filteredNonGeezCount +
         segmented.filteredFragmentCount +
