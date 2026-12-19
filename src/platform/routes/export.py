@@ -8,12 +8,14 @@ import csv
 import io
 import json
 import random
+from urllib.parse import urlsplit
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, StreamingResponse
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, joinedload
 from src.platform.database import get_db
-from src.platform.models import Sentence, User
+from src.platform.models import Document, Sentence, User
 from src.platform.templates import templates
 from src.platform.text_utils import normalize_awingi_text
 from src.platform.auth.dependencies import require_authorized_page
@@ -21,6 +23,92 @@ from src.platform.auth.dependencies import require_authorized_page
 router = APIRouter(tags=["export"])
 ALLOWED_FORMATS = {"jsonl", "txt", "csv"}
 ALLOWED_SPLITS = {"all", "train", "val", "test"}
+ALLOWED_SOURCE_MODES = {"all", "selected"}
+ALLOWED_SPLIT_UNITS = {"sentence", "source"}
+CHERBEWA_SOURCE_GROUP = "collection:ameco-cherbewa"
+
+
+def _is_cherbewa_source(source_filename: str) -> bool:
+    parsed = urlsplit((source_filename or "").strip())
+    return (
+        parsed.netloc.casefold() in {"ameco.et", "www.ameco.et"}
+        and parsed.path.casefold().startswith("/cherbewa/")
+    )
+
+
+def _source_label(document: Document) -> str:
+    title = (document.title or "").strip()
+    source = (document.source_filename or "").strip()
+    if source.startswith(("http://", "https://")):
+        parsed = urlsplit(source)
+        last_path_part = parsed.path.rstrip("/").split("/")[-1]
+        hint = f"{parsed.netloc} / {last_path_part}" if last_path_part else parsed.netloc
+    else:
+        hint = source
+    if title and hint and title.casefold() != hint.casefold():
+        return f"{title} — {hint}"
+    return title or hint or document.id
+
+
+def _build_splits(
+    sentences: list[Sentence],
+    *,
+    train_ratio: float,
+    val_ratio: float,
+    seed: int,
+    split_unit: str,
+) -> tuple[dict[str, list[Sentence]], int]:
+    """Create deterministic partitions, keeping each source group in one split when requested."""
+    rng = random.Random(seed)
+    if split_unit == "sentence":
+        indices = list(range(len(sentences)))
+        rng.shuffle(indices)
+        train_end = int(len(sentences) * train_ratio)
+        val_end = train_end + int(len(sentences) * val_ratio)
+        return {
+            "train": [sentences[i] for i in indices[:train_end]],
+            "val": [sentences[i] for i in indices[train_end:val_end]],
+            "test": [sentences[i] for i in indices[val_end:]],
+        }, len(sentences)
+
+    groups: dict[str, list[Sentence]] = {}
+    for sent in sentences:
+        document = sent.document
+        if document is None:
+            group_key = f"sentence:{sent.id}"
+        else:
+            source = (document.source_filename or "").strip()
+            if source.startswith(("http://", "https://")):
+                parsed = urlsplit(source)
+                host = (parsed.hostname or parsed.netloc).casefold()
+                if host.startswith("www."):
+                    host = host[4:]
+                group_key = f"url:{host}{parsed.path.rstrip('/')}"
+            elif source:
+                group_key = f"file:{document.doc_type}:{source.casefold()}"
+            else:
+                group_key = f"document:{document.id}"
+        groups.setdefault(group_key, []).append(sent)
+
+    group_values = list(groups.values())
+    rng.shuffle(group_values)
+    group_values.sort(key=lambda rows: -sum(max(row.word_count, 0) for row in rows))
+
+    ratios = {"train": train_ratio, "val": val_ratio, "test": max(0.0, 1.0 - train_ratio - val_ratio)}
+    active_splits = [name for name, ratio in ratios.items() if ratio > 0]
+    total_words = sum(max(sent.word_count, 0) for sent in sentences)
+    targets = {name: total_words * ratio for name, ratio in ratios.items()}
+    assigned_words = {name: 0 for name in ratios}
+    splits = {name: [] for name in ratios}
+    for rows in group_values:
+        weight = sum(max(row.word_count, 0) for row in rows)
+        deficits = {name: targets[name] - assigned_words[name] for name in active_splits}
+        largest_deficit = max(deficits.values())
+        choices = [name for name in active_splits if deficits[name] == largest_deficit]
+        chosen = rng.choice(choices)
+        splits[chosen].extend(rows)
+        assigned_words[chosen] += weight
+    return splits, len(groups)
 
 
 @router.get("/export", response_class=HTMLResponse)
@@ -46,6 +134,55 @@ async def export_page(
         if row[0]
     ]
 
+    source_documents = (
+        db.query(Document)
+        .join(Sentence, Sentence.document_id == Document.id)
+        .filter(Sentence.is_duplicate == False)
+        .distinct()
+        .all()
+    )
+    source_documents.sort(key=lambda document: _source_label(document).casefold())
+    cherbewa_document_ids = {
+        document.id for document in source_documents if _is_cherbewa_source(document.source_filename)
+    }
+    source_options = [
+        {"id": document.id, "label": _source_label(document)}
+        for document in source_documents
+        if document.id not in cherbewa_document_ids
+    ]
+    if cherbewa_document_ids:
+        source_options.insert(0, {
+            "id": CHERBEWA_SOURCE_GROUP,
+            "label": "AMECO Cherbewa — all articles",
+        })
+
+    source_stats = {"__all__": {"approved": {"total": 0, "domains": {}}, "all": {"total": 0, "domains": {}}}}
+    stat_rows = (
+        db.query(Sentence.document_id, Sentence.status, Sentence.domain, func.count(Sentence.id))
+        .filter(Sentence.is_duplicate == False)
+        .group_by(Sentence.document_id, Sentence.status, Sentence.domain)
+        .all()
+    )
+    for document_id, sentence_status, sentence_domain, count in stat_rows:
+        keys = ["__all__"]
+        if document_id:
+            keys.append(document_id)
+            if document_id in cherbewa_document_ids:
+                keys.append(CHERBEWA_SOURCE_GROUP)
+        for key in keys:
+            source_stats.setdefault(key, {"approved": {"total": 0, "domains": {}}, "all": {"total": 0, "domains": {}}})
+            source_stats[key]["all"]["total"] += count
+            if sentence_domain:
+                source_stats[key]["all"]["domains"][sentence_domain] = (
+                    source_stats[key]["all"]["domains"].get(sentence_domain, 0) + count
+                )
+            if sentence_status == "approved":
+                source_stats[key]["approved"]["total"] += count
+                if sentence_domain:
+                    source_stats[key]["approved"]["domains"][sentence_domain] = (
+                        source_stats[key]["approved"]["domains"].get(sentence_domain, 0) + count
+                    )
+
     return templates.TemplateResponse(
         request=request,
         name="export.html",
@@ -53,6 +190,8 @@ async def export_page(
             "approved_count": approved_count,
             "total_count": total_count,
             "domains": sorted(domains),
+            "source_options": source_options,
+            "source_stats": source_stats,
             "user": user,
         },
     )
@@ -63,6 +202,9 @@ async def export_corpus(
     format: str = Query(default="jsonl"),
     status_filter: str = Query(default="approved", alias="status"),
     domain: str = Query(default="all"),
+    source_mode: str = Query(default="all"),
+    source_ids: list[str] = Query(default=[]),
+    split_unit: str = Query(default="sentence"),
     split: str = Query(default="all"),
     train_ratio: float = Query(default=0.8, ge=0.0, le=1.0),
     val_ratio: float = Query(default=0.1, ge=0.0, le=1.0),
@@ -73,8 +215,8 @@ async def export_corpus(
 ):
     """
     Export dataset as JSONL, plain TXT, or CSV with deterministic train/val/test splits.
-    Guarantees no data leakage across splits via pseudo-random seed shuffling.
-    Optionally persists split assignments via chunked bulk updates.
+    Supports source-level grouping to prevent article/document leakage, as well as
+    sentence-level random splits for compatibility. Optionally persists assignments.
     """
     clean_format = format.strip().lower()
     if clean_format not in ALLOWED_FORMATS:
@@ -89,6 +231,18 @@ async def export_corpus(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unsupported split filter. Allowed values: all, train, val, test.",
         )
+
+    if source_mode not in ALLOWED_SOURCE_MODES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="source_mode must be all or selected.")
+
+    if source_mode == "selected" and not source_ids:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Select at least one source material to export.",
+        )
+
+    if split_unit not in ALLOWED_SPLIT_UNITS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="split_unit must be sentence or source.")
 
     if train_ratio + val_ratio > 1.0:
         raise HTTPException(
@@ -106,23 +260,33 @@ async def export_corpus(
     if domain != "all":
         query = query.filter(Sentence.domain == domain)
 
+    if source_mode == "selected":
+        selected_documents = [source_id for source_id in source_ids if source_id != CHERBEWA_SOURCE_GROUP]
+        selected_cherbewa = CHERBEWA_SOURCE_GROUP in source_ids
+        source_filters = []
+        if selected_documents:
+            source_filters.append(Sentence.document_id.in_(selected_documents))
+        if selected_cherbewa:
+            query = query.join(Document, Sentence.document_id == Document.id)
+            source_filters.append(
+                Document.source_filename.ilike("http://ameco.et/cherbewa/%")
+                | Document.source_filename.ilike("http://www.ameco.et/cherbewa/%")
+                | Document.source_filename.ilike("https://ameco.et/cherbewa/%")
+                | Document.source_filename.ilike("https://www.ameco.et/cherbewa/%")
+            )
+        query = query.filter(or_(*source_filters)) if source_filters else query.filter(Sentence.id == "")
+
     # Deterministic sorting by ID first to ensure order is stable across platforms
-    sentences = query.order_by(Sentence.id).all()
+    sentences = query.options(joinedload(Sentence.document)).order_by(Sentence.id).all()
     n = len(sentences)
 
-    # Shuffle deterministically using provided seed
-    rng = random.Random(seed)
-    indices = list(range(n))
-    rng.shuffle(indices)
-
-    train_end = int(n * train_ratio)
-    val_end = train_end + int(n * val_ratio)
-
-    splits = {
-        "train": [sentences[i] for i in indices[:train_end]],
-        "val": [sentences[i] for i in indices[train_end:val_end]],
-        "test": [sentences[i] for i in indices[val_end:]],
-    }
+    splits, source_group_count = _build_splits(
+        sentences,
+        train_ratio=train_ratio,
+        val_ratio=val_ratio,
+        seed=seed,
+        split_unit=split_unit,
+    )
 
     if persist_splits and n > 0:
         chunk_size = 500
@@ -153,6 +317,8 @@ async def export_corpus(
                     "word_count": sent.word_count,
                     "char_count": sent.char_count,
                     "document_id": sent.document_id,
+                    "source_title": sent.document.title if sent.document else "",
+                    "source_filename": sent.document.source_filename if sent.document else "",
                 }
                 output.write(json.dumps(record, ensure_ascii=False) + "\n")
     elif clean_format == "txt":
@@ -176,6 +342,8 @@ async def export_corpus(
             "word_count",
             "char_count",
             "document_id",
+            "source_title",
+            "source_filename",
         ])
         for split_name in selected_split_names:
             for sent in splits[split_name]:
@@ -190,11 +358,14 @@ async def export_corpus(
                     sent.word_count,
                     sent.char_count,
                     sent.document_id or "",
+                    sent.document.title if sent.document else "",
+                    sent.document.source_filename if sent.document else "",
                 ])
 
     output.seek(0)
     split_suffix = f"_{clean_split}" if clean_split != "all" else ""
-    filename = f"awingi_corpus_{status_filter}{split_suffix}_{exported_count}_sentences.{clean_format}"
+    source_suffix = "_selected_sources" if source_mode == "selected" else "_all_sources"
+    filename = f"awingi_corpus_{status_filter}{source_suffix}{split_suffix}_{exported_count}_sentences.{clean_format}"
 
     return StreamingResponse(
         output,
@@ -206,5 +377,6 @@ async def export_corpus(
             "X-Test-Count": str(len(splits["test"])),
             "X-Total-Count": str(n),
             "X-Exported-Count": str(exported_count),
+            "X-Source-Group-Count": str(source_group_count),
         },
     )
