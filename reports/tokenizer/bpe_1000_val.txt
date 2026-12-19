@@ -1,0 +1,24 @@
+<frozen runpy>:130: RuntimeWarning: 'src.ml.tokenizer.benchmark' found in sys.modules after import of package 'src.ml.tokenizer', but prior to execution of 'src.ml.tokenizer.benchmark'; this may result in unpredictable behaviour
+
+=== Awingi Tokenizer Benchmark Report ===
+| Tokenizer | Total Tokens | Words | Fertility (tokens/word) | Chars/Token | UNK Rate |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Word-Level Baseline** | 757 | 757 | **1.00** | 5.21 | 0.00% |
+| **Awingi SentencePiece** | 1,886 | 757 | **2.49** | 2.09 | 0.00% |
+| **Character-Level Baseline** | 3,293 | 757 | **4.35** | 1.20 | 0.00% |
+
+--- Sample Subword Segmentations ---
+Sentence:  ብሮ ቼፋማ ቻቤላይላኪ።
+Subwords:  ['▁ብ', 'ሮ', '▁ቼ', 'ፋ', 'ማ', '▁ቻቤ', 'ላ', 'ይላኪ።'] (fertility: 2.67)
+
+Sentence:  ችቒ ጉድጛ ሉስስታያኪ።
+Subwords:  ['▁ች', 'ቒ', '▁ጉ', 'ድ', 'ጛ', '▁', 'ሉ', 'ስስታ', 'ያኪ።'] (fertility: 3.0)
+
+Sentence:  ፋኑ እስታ ምንግስት አስሜምጜካ።
+Subwords:  ['▁ፋ', 'ኑ', '▁እስታ', '▁ምንግ', 'ስት', '▁አ', 'ስ', 'ሜ', 'ም', 'ጜ', 'ካ።'] (fertility: 2.75)
+
+Sentence:  ካል ፅንታ እምፕልታቑሳ ባይሎ፣ ታሪኮ፣ ምኔቶ፣ ዙራሙሬስታ ትክላሌ አይቶ ካንትፅጝስታ ክንትፅጝሾስ አይልስ ኽሻንቲ ታምብ ዝኩክያኽ።
+Subwords:  ['▁ካል', '▁ፅ', 'ንታ', '▁እምፕልታቑ', 'ሳ', '▁ባይ', 'ሎ', '፣', '▁ታሪ', 'ኮ', '፣', '▁ም', 'ኔ', 'ቶ', '፣', '▁ዙራሙ', 'ሬ', 'ስታ', '▁ትክ', 'ላ', 'ሌ', '▁አይ', 'ቶ', '▁ካንት', 'ፅጝ', 'ስታ', '▁ክንት', 'ፅጝ', 'ሾ', 'ስ', '▁አይልስ', '▁ኽ', 'ሻ', 'ንቲ', '▁ታምብ', '▁ዝኩክ', 'ያኽ።'] (fertility: 2.47)
+
+Sentence:  እቺዳ ዙራሙሪዳ ያግስታንኩ ዙርፃንትካ ካሴ ዙርፅካማ እያንውላስ ይጉጝስ ካላና።
+Subwords:  ['▁እ', 'ቺ', 'ዳ', '▁ዙራሙሪዳ', '▁ያግ', 'ስታንኩ', '▁ዙር', 'ፃ', 'ንትካ', '▁ካሴ', '▁ዙር', 'ፅ', 'ካማ', '▁እያ', 'ን', 'ውላስ', '▁ይጉ', 'ጝስ', '▁ካላ', 'ና።'] (fertility: 2.22)

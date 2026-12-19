@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Awingi NLP Platform — src/ml/ Tokenizer &amp; Architecture Field Guide</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --brand: #059669;
+      --brand-soft: #ecfdf5;
+      --brand-border: #a7f3d0;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --sky: #0284c7;
+      --sky-soft: #f0f9ff;
+      --sky-border: #bae6fd;
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    html.dark {
+      --bg: #0b0f17;
+      --surface: #111827;
+      --surface-alt: #0f1623;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-subtle: #64748b;
+      --brand: #34d399;
+      --brand-soft: rgba(16, 185, 129, 0.12);
+      --brand-border: rgba(16, 185, 129, 0.35);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.12);
+      --amber-border: rgba(245, 158, 11, 0.35);
+      --sky: #38bdf8;
+      --sky-soft: rgba(56, 189, 248, 0.12);
+      --sky-border: rgba(56, 189, 248, 0.35);
+      --rose: #fb7185;
+      --rose-soft: rgba(244, 63, 94, 0.12);
+      --code-bg: #070a10;
+      --code-text: #e2e8f0;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Noto Sans Ethiopic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(10px);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .brand-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: #059669;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .nav-links {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .nav-links a:hover {
+      color: var(--brand);
+      background: var(--brand-soft);
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--brand); color: var(--brand); }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 28px 20px 72px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);
+      color: #f8fafc;
+      border-radius: 18px;
+      padding: 30px 32px;
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(52, 211, 153, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .hero h1 {
+      margin: 12px 0 8px;
+      font-size: 28px;
+      line-height: 1.25;
+    }
+    .hero p {
+      margin: 0;
+      color: #cbd5e1;
+      max-width: 820px;
+      font-size: 15px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-num {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      border: 1px solid var(--brand-border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+      gap: 14px;
+    }
+    .mini-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .mini-card h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+    }
+    .mini-card p, .mini-card li {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .callout {
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 13.5px;
+      border: 1px solid;
+      margin: 14px 0;
+    }
+    .callout strong { display: block; margin-bottom: 4px; }
+    .callout.green { background: var(--brand-soft); border-color: var(--brand-border); }
+    .callout.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .callout.sky { background: var(--sky-soft); border-color: var(--sky-border); }
+    .callout.rose { background: var(--rose-soft); border-color: rgba(225, 29, 72, 0.35); }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .hero code {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #f8fafc;
+    }
+
+    .code-wrap {
+      position: relative;
+      margin: 12px 0;
+    }
+    pre {
+      margin: 0;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 16px 18px;
+      border-radius: 12px;
+      overflow-x: auto;
+      font-size: 12.8px;
+      line-height: 1.55;
+      border: 1px solid #1e293b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #059669; border-color: #10b981; color: #fff; }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin-top: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-subtle);
+    }
+
+    .diagram-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      overflow-x: auto;
+    }
+    svg text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    }
+
+    .step-row {
+      display: flex;
+      gap: 14px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-alt);
+      margin-bottom: 12px;
+      align-items: flex-start;
+    }
+    .step-check {
+      margin-top: 4px;
+      width: 18px;
+      height: 18px;
+      accent-color: #059669;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .step-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .step-body h3 { margin: 0 0 6px; font-size: 15px; }
+    .step-body p { margin: 0 0 8px; font-size: 13.5px; color: var(--text-muted); }
+
+    .geez {
+      font-family: "Noto Sans Ethiopic", "Nyala", "Abyssinica SIL", sans-serif;
+      font-size: 1.05em;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .b-done { background: var(--brand-soft); color: var(--brand); border: 1px solid var(--brand-border); }
+    .b-now { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .b-next { background: var(--sky-soft); color: var(--sky); border: 1px solid var(--sky-border); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">A</div>
+        <span>Awingi NLP Platform &mdash; <code>src/ml/</code> Study &amp; Execution Guide</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#big-picture">1. Big Picture Diagram</a>
+        <a href="#why-tokenizer">2. Why Subword Tokenizer?</a>
+        <a href="#code-map">3. Project &amp; Env Reality Check</a>
+        <a href="#walkthrough">4. Exact Step-by-Step Commands</a>
+        <a href="#mbert-nllb">5. mBERT &amp; NLLB Baselines</a>
+        <a href="#interpret">6. Reading Results for Thesis</a>
+      </nav>
+      <button class="btn" onclick="toggleTheme()" id="themeBtn">Switch to Dark Mode</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <span class="pill">Technical Milestone 1 &bull; You Are Leaving Data Collection &amp; Entering ML</span>
+      <h1>Benchmarking the Ge&rsquo;ez Awingi SentencePiece Tokenizer</h1>
+      <p>
+        Until today, all your effort went into building the <strong>data factory</strong>: extracting textbooks
+        (<code>.pdf</code>, <code>.docx</code>, <code>.doc</code>), stripping TOC/cover noise, and reviewing authentic
+        Awingi sentences (<span class="geez">አውጚ</span>, ISO 639-3: <code>awn</code>). Today marks the bridge into
+        <strong>Machine Learning (<code>src/ml/</code>)</strong>: taking your clean, approved sentences and training +
+        measuring the very first mathematical component of any language model &mdash; the <strong>Subword Tokenizer</strong>.
+      </p>
+    </section>
+
+    <!-- 1. Big Picture Diagram -->
+    <section class="card" id="big-picture">
+      <h2><span class="section-num">01</span> Where Today&rsquo;s Step Sits in the Whole Project</h2>
+      <p class="subtitle">
+        Think of the entire codebase at <code>/home/eyosi/awingi-nlp-platform</code> as a 4-stage factory pipeline.
+        <strong><code>src/ml/tokenizer/</code> is Stage 3A</strong> &mdash; it converts human-verified Ge&rsquo;ez sentences
+        from <code>/export</code> into integer IDs that neural models &amp; thesis benchmarks can measure.
+      </p>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 1080 420" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+            </marker>
+            <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+            </marker>
+          </defs>
+
+          <!-- Stage 1 -->
+          <rect x="20" y="38" width="220" height="150" rx="12" fill="rgba(16,185,129,0.10)" stroke="#10b981" stroke-width="1.8"/>
+          <text x="35" y="64" font-size="11" font-weight="700" fill="#10b981">STAGE 1 &bull; COMPLETED</text>
+          <text x="35" y="88" font-size="15" font-weight="700" fill="currentColor">Extraction &amp; Cleaning</text>
+          <text x="35" y="110" font-size="12" fill="#64748b">Browser: /ingest (pdf-ingestion/)</text>
+          <text x="35" y="128" font-size="12" fill="#64748b">Python: src/pipeline/</text>
+          <text x="35" y="148" font-size="11.5" fill="#64748b">&bull; PDF / DOCX / DOC extraction</text>
+          <text x="35" y="165" font-size="11.5" fill="#64748b">&bull; TOC, header, Amharic guard</text>
+
+          <line x1="240" y1="113" x2="282" y2="113" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+          <!-- Stage 2 -->
+          <rect x="285" y="38" width="230" height="150" rx="12" fill="rgba(16,185,129,0.10)" stroke="#10b981" stroke-width="1.8"/>
+          <text x="300" y="64" font-size="11" font-weight="700" fill="#10b981">STAGE 2 &bull; COMPLETED</text>
+          <text x="300" y="88" font-size="15" font-weight="700" fill="currentColor">Curation &amp; DB Split</text>
+          <text x="300" y="110" font-size="12" fill="#64748b">Web UI: /review &rarr; /export</text>
+          <text x="300" y="128" font-size="12" fill="#64748b">DB: PostgreSQL / SQLite (Sentence)</text>
+          <text x="300" y="148" font-size="11.5" fill="#64748b">&bull; Human Approve / Flag / Edit</text>
+          <text x="300" y="165" font-size="11.5" fill="#64748b">&bull; 80/10/10 leak-free train/val/test</text>
+
+          <line x1="515" y1="113" x2="557" y2="113" stroke="#10b981" stroke-width="2.5" marker-end="url(#arrowGreen)"/>
+          <text x="518" y="102" font-size="11" font-weight="700" fill="#10b981">.txt</text>
+
+          <!-- Stage 3A: CURRENT FOCUS -->
+          <rect x="560" y="24" width="250" height="178" rx="14" fill="rgba(245,158,11,0.14)" stroke="#f59e0b" stroke-width="2.8"/>
+          <text x="576" y="50" font-size="11" font-weight="800" fill="#d97706">STAGE 3A &bull; TODAY&rsquo;S STEP</text>
+          <text x="576" y="74" font-size="15.5" font-weight="800" fill="currentColor">Subword Tokenizer</text>
+          <text x="576" y="96" font-size="12" fill="#64748b">src/ml/tokenizer/</text>
+          <text x="576" y="116" font-size="12" fill="currentColor">&bull; config.py (vocab, symbols)</text>
+          <text x="576" y="134" font-size="12" fill="currentColor">&bull; train_tokenizer.py (.model)</text>
+          <text x="576" y="152" font-size="12" fill="currentColor">&bull; benchmark.py (fertility/UNK)</text>
+          <text x="576" y="176" font-size="11.5" font-weight="700" fill="#d97706">Output: .model + Thesis Table</text>
+
+          <line x1="810" y1="113" x2="852" y2="113" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+          <!-- Stage 4 -->
+          <rect x="855" y="38" width="205" height="150" rx="12" fill="rgba(56,189,248,0.10)" stroke="#0284c7" stroke-width="1.8" stroke-dasharray="6 4"/>
+          <text x="870" y="64" font-size="11" font-weight="700" fill="#0284c7">STAGE 4 &bull; NEXT BUILD</text>
+          <text x="870" y="88" font-size="15" font-weight="700" fill="currentColor">LLM &amp; Agronomy RAG</text>
+          <text x="870" y="110" font-size="12" fill="#64748b">Future ML (PyTorch + PEFT)</text>
+          <text x="870" y="132" font-size="11.5" fill="#64748b">&bull; Vocabulary extension / LoRA</text>
+          <text x="870" y="150" font-size="11.5" fill="#64748b">&bull; Perplexity eval on test split</text>
+          <text x="870" y="168" font-size="11.5" fill="#64748b">&bull; FAISS RAG using /agronomy</text>
+
+          <!-- Parallel Branch 3B: Morphology & Common Schemas -->
+          <rect x="20" y="252" width="495" height="130" rx="12" fill="rgba(100,116,139,0.08)" stroke="#64748b" stroke-width="1.5"/>
+          <text x="36" y="278" font-size="11" font-weight="700" fill="#64748b">SHARED SPINE &bull; src/common/</text>
+          <text x="36" y="300" font-size="14" font-weight="700" fill="currentColor">Data Contracts &amp; Database Spine</text>
+          <text x="36" y="322" font-size="12" fill="#64748b">&bull; schemas.py: Strict Pydantic IngestionBatch format bridging JS/Pipeline &harr; FastAPI</text>
+          <text x="36" y="340" font-size="12" fill="#64748b">&bull; models.py: Document, Sentence (text_hash, status, split), AgronomyQA</text>
+          <text x="36" y="358" font-size="12" fill="#64748b">&bull; /agronomy: Curated crop advice pairs waiting for Stage 4 RAG retrieval</text>
+
+          <rect x="560" y="252" width="500" height="130" rx="12" fill="rgba(16,185,129,0.08)" stroke="#059669" stroke-width="1.5"/>
+          <text x="576" y="278" font-size="11" font-weight="700" fill="#059669">STAGE 3B &bull; SIBLING MODULE (src/ml/morphology/)</text>
+          <text x="576" y="300" font-size="14" font-weight="700" fill="currentColor">Rule-Guided Morphological Analyzer</text>
+          <text x="576" y="322" font-size="12" fill="#64748b">&bull; affix_tables.py + segmenter.py: Splits prefix + stem + case/TAM suffixes</text>
+          <text x="576" y="340" font-size="12" fill="#64748b">&bull; evaluator.py: Computes Precision / Recall / F1 against linguist gold words</text>
+          <text x="576" y="358" font-size="12" fill="currentColor">&bull; Connection to 3A: Compare statistical SentencePiece cuts vs linguistic morphemes</text>
+
+          <!-- Dashed connector 3A <-> 3B -->
+          <line x1="685" y1="202" x2="685" y2="250" stroke="#059669" stroke-width="1.8" stroke-dasharray="4 4" marker-end="url(#arrowGreen)"/>
+          <text x="695" y="230" font-size="11" fill="#059669">morpheme sanity check</text>
+        </svg>
+      </div>
+
+      <div class="callout sky">
+        <strong>Why does this order matter for your B.Sc. thesis?</strong>
+        You cannot skip straight to training or fine-tuning a language model without first proving that your
+        <strong>text representation (tokenization)</strong> actually works for Awingi. In NLP papers, proving that a custom
+        tokenizer lowers <em>subword fertility</em> compared to generic multilingual models is your first quantitative experiment chapter.
+      </div>
+    </section>
+
+    <!-- 2. Why Subword Tokenizer -->
+    <section class="card" id="why-tokenizer">
+      <h2><span class="section-num">02</span> Concept Crash Course (For Beginners): What Is a Tokenizer &amp; Why Benchmark It?</h2>
+      <p class="subtitle">
+        Neural networks cannot read Ge&rsquo;ez characters directly; they only do matrix math on sequences of integers.
+        A tokenizer converts text &harr; integer IDs.
+      </p>
+
+      <div class="grid-3">
+        <div class="mini-card">
+          <h3>Word-Level (Too Fragile)</h3>
+          <p>
+            Assigns 1 ID per whole word. Because Awingi is morphologically rich (cases, suffixes, verb endings like
+            <span class="geez">ፁፍፅንታ / ፁፍፅንታው / ፁፍፅንታካ</span>), rare inflections become <code>&lt;unk&gt;</code>
+            unless vocabulary size explodes.
+          </p>
+        </div>
+        <div class="mini-card">
+          <h3>Character-Level (Too Long)</h3>
+          <p>
+            Assigns 1 ID per letter/fidel. Zero <code>&lt;unk&gt;</code>, but a 10-word sentence becomes ~55 tokens!
+            Transformers run <em>O(n&sup2;)</em> slower and struggle to learn long-range grammar when words are shattered into letters.
+          </p>
+        </div>
+        <div class="mini-card">
+          <h3>Subword: SentencePiece (Sweet Spot)</h3>
+          <p>
+            Learns frequent stems, prefixes, and Awingi suffixes from your <code>train.txt</code> corpus (via
+            <strong>BPE</strong> or <strong>Unigram</strong>). Common words stay whole; rare inflections split cleanly
+            into root + suffix &mdash; with <code>byte_fallback=True</code> guaranteeing <strong>0.00% UNK</strong>.
+          </p>
+        </div>
+      </div>
+
+      <h3 style="margin: 20px 0 8px; font-size: 15px;">The 3 Metrics Computed by <code>src/ml/tokenizer/benchmark.py</code></h3>
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>Formula</th>
+            <th>Good vs. Bad</th>
+            <th>Why It Matters in Your Thesis</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Subword Fertility</strong></td>
+            <td><code>total_tokens / total_words</code></td>
+            <td><strong>Lower is better</strong><br/>Target: <code>1.20 &ndash; 1.80</code><br/>(Multilingual models often hit <code>3.0 &ndash; 6.0+</code> on Ethiopic!)</td>
+            <td>Measures &ldquo;over-splitting&rdquo;. If mBERT needs 4.5 tokens per Awingi word and yours needs 1.5, your model fits <strong>3&times; more Awingi context</strong> in the same prompt window and learns syntax much faster.</td>
+          </tr>
+          <tr>
+            <td><strong>Compression (Chars / Token)</strong></td>
+            <td><code>total_characters / total_tokens</code></td>
+            <td><strong>Higher is better</strong><br/>(Means each token carries a larger chunk of meaning)</td>
+            <td>Complements fertility across scripts and spaces; directly proves vocabulary efficiency on unseen <code>test.txt</code> text.</td>
+          </tr>
+          <tr>
+            <td><strong>UNK Rate</strong></td>
+            <td><code>unk_tokens / total_tokens &times; 100%</code></td>
+            <td><strong>Target: <code>0.00%</code></strong></td>
+            <td>Pretrained models missing Awingi fidels like <span class="geez">ጝ</span> or <span class="geez">ቕ</span> replace entire words with <code>[UNK]</code>, destroying meaning. Your config sets <code>byte_fallback=True</code> so nothing is ever lost.</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <!-- 3. Code & Environment Reality Check -->
+    <section class="card" id="code-map">
+      <h2><span class="section-num">03</span> Your Exact Codebase &amp; Local Environment Status</h2>
+      <p class="subtitle">
+        Checked directly inside <code>/home/eyosi/awingi-nlp-platform</code> so you won&rsquo;t hit missing-path or import surprises.
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3><span class="badge b-done">READY</span> Active Python Virtualenv</h3>
+          <p style="margin-top:6px;">
+            Use <code>./venv/bin/python</code> inside <code>/home/eyosi/awingi-nlp-platform</code>.<br/>
+            &bull; <code>sentencepiece 0.2.3</code> is <strong>already installed</strong>!<br/>
+            &bull; Always run with <code>-m src.ml.tokenizer...</code> (not bare <code>python src/...</code>) so Python resolves <code>from src...</code> imports cleanly.<br/>
+            &bull; <code>.gitignore</code> already ignores <code>data/*.txt</code>, <code>data/*.jsonl</code>, and <code>models/</code> so temporary runs won&rsquo;t clutter Git.
+          </p>
+        </div>
+
+        <div class="mini-card">
+          <h3><span class="badge b-now">WATCH OUT</span> 3 Real Code Nuances to Know</h3>
+          <p style="margin-top:6px;">
+            1. <strong><code>--from-db</code> vs <code>/export</code>:</strong> Running <code>train_tokenizer.py --from-db</code> reads local SQLite/DB and does <em>not</em> filter <code>status == "approved"</code>. <strong>Prefer exporting <code>Approved Only</code> `.txt` from your live <code>/export</code> page</strong>.<br/>
+            2. <strong>Existing Nov 5 baseline artifacts:</strong> <code>models/tokenizer/awingi_spm.model</code> already exists from early mock data. Pass a new <code>--output-dir</code> (e.g. <code>models/tokenizer_geez</code>) so you don&rsquo;t overwrite blindly.<br/>
+            3. <strong>mBERT / NLLB baselines:</strong> Today <code>benchmark.py</code> compares <code>Word Baseline</code> vs <code>SentencePiece</code> vs <code>Char Baseline</code>. <code>transformers</code> is not installed in <code>venv/</code> yet (needed for real Hugging Face <code>mBERT</code> / <code>NLLB</code> evaluation in Section 05 below).
+          </p>
+        </div>
+      </div>
+
+      <h3 style="margin: 18px 0 8px; font-size: 15px;">Files in <code>src/ml/</code> and What Each One Does</h3>
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>File Path</th>
+            <th>Role</th>
+            <th>Key Flags / Functions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>src/ml/tokenizer/config.py</code></td>
+            <td>Hyperparameters &amp; Awingi special characters</td>
+            <td>Defaults: <code>vocab_size=4000</code>, <code>model_type="bpe"</code>, <code>character_coverage=0.9995</code>, <code>byte_fallback=True</code>, <code>hard_vocab_limit=False</code>, <code>normalization_rule_name="nmt_nfkc"</code>, preserves <code>ɨ, Ɨ, ŋ, Ŋ, '</code>.</td>
+          </tr>
+          <tr>
+            <td><code>src/ml/tokenizer/train_tokenizer.py</code></td>
+            <td>Trains <code>.model</code> &amp; <code>.vocab</code> via SentencePiece</td>
+            <td>Accepts <code>--corpus train.txt</code> (or JSONL), <code>--model-type bpe|unigram</code>, <code>--vocab-size</code>, <code>--output-dir</code>. Strips leftover leading list digits and verifies lossless roundtrip encode/decode.</td>
+          </tr>
+          <tr>
+            <td><code>src/ml/tokenizer/benchmark.py</code></td>
+            <td>Measures Fertility, Chars/Token, UNK Rate</td>
+            <td>Accepts <code>--model path/to.model</code> and <code>--test-file test.txt</code>. Outputs Markdown table comparing Word, SentencePiece, and Character baselines + first 5 sentence piece splits.</td>
+          </tr>
+          <tr>
+            <td><code>src/ml/prepare_balanced_corpus.py</code></td>
+            <td>Optional dual-orthography combiner</td>
+            <td>Merges Ge&rsquo;ez JSONL + Latin primer text if you ever train a dual-script tokenizer later.</td>
+          </tr>
+          <tr>
+            <td><code>src/ml/morphology/*.py</code></td>
+            <td>Rule-based Awingi affix &amp; stem analyzer</td>
+            <td>Contains <code>AwingiMorphologicalSegmenter</code> and <code>evaluate_morphological_segmentation()</code> &mdash; used later to verify whether subword cuts respect real Awingi roots &amp; suffixes.</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <!-- 4. Step-by-Step Guide -->
+    <section class="card" id="walkthrough">
+      <h2><span class="section-num">04</span> Step-by-Step Execution Guide (Works Right Now)</h2>
+      <p class="subtitle">
+        Check off each step as you go. Your goal is zero data leakage: <strong>train ONLY on <code>train</code></strong>,
+        tune hyperparameters (vocab size / BPE vs. Unigram) on <strong><code>val</code></strong>, and report final thesis scores once on <strong><code>test</code></strong>.
+      </p>
+
+      <div class="step-row">
+        <input class="step-check" type="checkbox" id="s1" />
+        <div class="step-body">
+          <h3>Step 1 &mdash; Export Leak-Free Splits (<code>train</code>, <code>val</code>, <code>test</code>) from <code>/export</code></h3>
+          <p>
+            Open your platform&rsquo;s <strong>Export Dataset</strong> page (<code>/export</code>) while logged in as Admin/Reviewer.
+            Keep these exact settings consistent across all 3 downloads so <code>seed=42</code> guarantees zero overlap:
+          </p>
+          <ul style="margin: 0 0 8px 18px; padding:0; font-size:13px; color:var(--text-muted);">
+            <li><strong>Sentence Status:</strong> <code>Approved Only</code></li>
+            <li><strong>Domain Filter:</strong> <code>All Domains</code> (or run an extra agriculture-only test later)</li>
+            <li><strong>Split Ratios:</strong> <code>80% Train</code> / <code>10% Val</code> / <code>10% Test</code> &bull; <strong>Deterministic Seed:</strong> <code>42</code></li>
+            <li><strong>Output Format:</strong> <code>Plain Text &mdash; 1 Sentence/Line (.txt)</code></li>
+            <li>Download once with <strong>Split Scope = Train Split Only</strong> &rarr; save as <code>data/train.txt</code></li>
+            <li>Download again with <strong>Split Scope = Validation Split Only</strong> &rarr; save as <code>data/val.txt</code></li>
+            <li>Download again with <strong>Split Scope = Test Split Only</strong> &rarr; save as <code>data/test.txt</code></li>
+          </ul>
+          <div class="callout amber">
+            <strong>Pro Tip &mdash; Move downloads quickly from <code>~/Downloads</code>:</strong>
+            If your browser saved files named like <code>awingi_corpus_approved_train_800_sentences.txt</code> into <code>~/Downloads</code>, rename/move them cleanly into <code>data/</code>:
+          </div>
+          <div class="code-wrap">
+            <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+            <pre>cd /home/eyosi/awingi-nlp-platform
+mv ~/Downloads/awingi_corpus_approved_train_*.txt data/train.txt
+mv ~/Downloads/awingi_corpus_approved_val_*.txt   data/val.txt
+mv ~/Downloads/awingi_corpus_approved_test_*.txt  data/test.txt
+wc -l data/train.txt data/val.txt data/test.txt</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <input class="step-check" type="checkbox" id="s2" />
+        <div class="step-body">
+          <h3>Step 2 &mdash; Train Your Ge&rsquo;ez SentencePiece Tokenizer (BPE Baseline + Ablation Experiments)</h3>
+          <p>
+            In SentencePiece, <strong>how big should <code>--vocab-size</code> be?</strong> It scales with your approved corpus size:
+            for ~1,000&ndash;3,000 sentences, test <code>1000</code>, <code>2000</code>, and <code>4000</code> (larger vocabularies memorize whole words when data is small; smaller vocabularies split more cleanly into morphemes!). Also compare <code>bpe</code> vs. <code>unigram</code>!
+          </p>
+          <div class="code-wrap">
+            <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+            <pre>cd /home/eyosi/awingi-nlp-platform
+
+# Experiment 1: BPE with 2,000 subwords
+./venv/bin/python -m src.ml.tokenizer.train_tokenizer \
+  --corpus data/train.txt \
+  --model-type bpe \
+  --vocab-size 2000 \
+  --output-dir models/tokenizer_bpe_2k
+
+# Experiment 2: BPE with 4,000 subwords (default config)
+./venv/bin/python -m src.ml.tokenizer.train_tokenizer \
+  --corpus data/train.txt \
+  --model-type bpe \
+  --vocab-size 4000 \
+  --output-dir models/tokenizer_bpe_4k
+
+# Experiment 3: Unigram with 2,000 subwords (great for agglutinative languages!)
+./venv/bin/python -m src.ml.tokenizer.train_tokenizer \
+  --corpus data/train.txt \
+  --model-type unigram \
+  --vocab-size 2000 \
+  --output-dir models/tokenizer_uni_2k</pre>
+          </div>
+          <div class="callout green">
+            <strong>Notice two expected behaviors while training:</strong><br/>
+            1. If your corpus is still ~1,000&ndash;2,000 sentences and you request <code>--vocab-size 4000</code>, SentencePiece may finish with fewer pieces than 4,000 because <code>hard_vocab_limit=False</code> prevents crashes on low-resource corpora.<br/>
+            2. The script ends by printing <code>Sample Test: {'input': 'Awi agawxi qutɨrsɨ ŋa.', ...}</code> &mdash; that internal smoke check uses a Latin sample with <code>byte_fallback=True</code>; your real Ge&rsquo;ez evaluation happens in Step 3!
+          </div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <input class="step-check" type="checkbox" id="s3" />
+        <div class="step-body">
+          <h3>Step 3 &mdash; Benchmark on Held-Out Ge&rsquo;ez Validation &amp; Test Splits</h3>
+          <p>
+            First compare your experiments on <code>data/val.txt</code> to pick the winner (lowest fertility + cleanest subword splits), then evaluate the winner once on <code>data/test.txt</code> for your final thesis numbers!
+          </p>
+          <div class="code-wrap">
+            <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+            <pre># Compare models on validation split first
+./venv/bin/python -m src.ml.tokenizer.benchmark --model models/tokenizer_bpe_2k/awingi_spm.model --test-file data/val.txt
+./venv/bin/python -m src.ml.tokenizer.benchmark --model models/tokenizer_bpe_4k/awingi_spm.model --test-file data/val.txt
+./venv/bin/python -m src.ml.tokenizer.benchmark --model models/tokenizer_uni_2k/awingi_spm.model --test-file data/val.txt
+
+# Final thesis evaluation on held-out TEST split (pick your winning model!)
+./venv/bin/python -m src.ml.tokenizer.benchmark --model models/tokenizer_uni_2k/awingi_spm.model --test-file data/test.txt</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <input class="step-check" type="checkbox" id="s4" />
+        <div class="step-body">
+          <h3>Step 4 &mdash; Inspect Top Vocabulary Pieces (Qualitative Linguistic Audit)</h3>
+          <p>
+            Open the generated <code>.vocab</code> file or print the top learned Ge&rsquo;ez subwords &mdash; this gives you concrete linguistic examples for your thesis chapter (e.g., whether frequent Awingi affixes like <span class="geez">-ካ, -ስታ, -ኻዳ, -ጝ</span> emerged naturally!).
+          </p>
+          <div class="code-wrap">
+            <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+            <pre>./venv/bin/python -c '
+import sentencepiece as spm
+sp = spm.SentencePieceProcessor(model_file="models/tokenizer_uni_2k/awingi_spm.model")
+print("Total vocab size:", sp.get_piece_size())
+print("Top 40 learned pieces:", [sp.id_to_piece(i) for i in range(10, 50)])
+'</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. mBERT & NLLB Comparison -->
+    <section class="card" id="mbert-nllb">
+      <h2><span class="section-num">05</span> Comparing Against Multilingual Baselines (mBERT &amp; NLLB-200)</h2>
+      <p class="subtitle">
+        Because <code>benchmark.py</code> currently measures Word / SentencePiece / Character baselines, here is how to add real
+        <strong>mBERT</strong> (<code>bert-base-multilingual-cased</code>) and <strong>NLLB-200</strong>
+        (<code>facebook/nllb-200-distilled-600M</code>) baselines for your thesis evaluation table.
+      </p>
+
+      <div class="callout amber">
+        <strong>One optional install inside <code>./venv</code>:</strong>
+        <code>transformers</code> is not installed in <code>venv/</code> yet. You do <em>not</em> need heavy GPU PyTorch just to load their tokenizers &mdash; installing <code>transformers</code> (+ <code>huggingface_hub</code>) lets you tokenize <code>data/test.txt</code> locally on CPU in seconds!
+      </div>
+
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre>cd /home/eyosi/awingi-nlp-platform
+
+# Install lightweight HuggingFace tokenizer support in existing venv (downloads tokenizer.json only, no 2GB weights!)
+./venv/bin/pip install "transformers>=4.40.0"
+
+# Run apples-to-apples Fertility, Chars/Token &amp; UNK% comparison on data/test.txt
+./venv/bin/python -c '
+from transformers import AutoTokenizer
+from src.ml.tokenizer.benchmark import (
+    benchmark_sentencepiece, benchmark_baseline_word,
+    benchmark_baseline_character, compare_tokenizers,
+    TokenizerBenchmarkResult, calculate_fertility
+)
+
+with open("data/test.txt", "r", encoding="utf-8") as f:
+    sentences = [l.strip() for l in f if l.strip()]
+
+def eval_hf(model_id, label):
+    tok = AutoTokenizer.from_pretrained(model_id)
+    words = tokens = chars = unks = 0
+    unk_id = tok.unk_token_id
+    for s in sentences:
+        words += len(s.split())
+        chars += len(s)
+        ids = tok.encode(s, add_special_tokens=False)
+        tokens += len(ids)
+        if unk_id is not None:
+            unks += ids.count(unk_id)
+    return TokenizerBenchmarkResult(
+        tokenizer_name=label,
+        total_words=words,
+        total_tokens=tokens,
+        total_characters=chars,
+        fertility=calculate_fertility(tokens, words),
+        char_to_token_ratio=round(chars / tokens, 2) if tokens else 0.0,
+        unk_count=unks,
+        unk_rate=round(unks / tokens, 4) if tokens else 0.0,
+        sample_segmentations=[],
+    )
+
+results = [
+    benchmark_baseline_word(sentences),
+    benchmark_sentencepiece("models/tokenizer_uni_2k/awingi_spm.model", sentences, name="Awingi SPM (Ours)"),
+    eval_hf("facebook/nllb-200-distilled-600M", "NLLB-200 Baseline"),
+    eval_hf("bert-base-multilingual-cased", "mBERT Baseline"),
+    benchmark_baseline_character(sentences),
+]
+print(compare_tokenizers(results))
+'</pre>
+      </div>
+    </section>
+
+    <!-- 6. Interpreting Results + Next Phase -->
+    <section class="card" id="interpret">
+      <h2><span class="section-num">06</span> How to Read Your Numbers &amp; What Comes Next</h2>
+      <p class="subtitle">
+        Use this diagnostic cheat sheet after running Steps 3 &amp; 5 so you know whether your tokenizer is healthy before moving on.
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>What Good Output Looks Like</h3>
+          <p style="margin-top:6px;">
+            &bull; <strong>Awingi SPM Fertility:</strong> <code>~1.3 &ndash; 2.2</code> (especially as approved corpus grows past 5k&ndash;20k sentences)<br/>
+            &bull; <strong>mBERT Baseline:</strong> Often shows high <code>UNK Rate</code> (<code>[UNK]</code> on Awingi fidels like <span class="geez">ጝ</span>, <span class="geez">ቕ</span>, <span class="geez">ፅ</span> because mBERT wasn&rsquo;t trained on Ge&rsquo;ez script!)<br/>
+            &bull; <strong>NLLB-200 Baseline:</strong> Has Amharic/Tigrinya Ge&rsquo;ez coverage (near 0% UNK), but splits Awingi roots/affixes poorly &rarr; noticeably higher fertility (e.g. <code>2.8 &ndash; 4.5+</code>) than your custom Awingi SentencePiece.<br/>
+            &bull; <strong>Qualitative sample splits:</strong> Look at <code>Subwords: [...]</code> printed by <code>benchmark.py</code> &mdash; verify it isn&rsquo;t tearing apart single words into 1-letter pieces!
+          </p>
+        </div>
+
+        <div class="mini-card">
+          <h3>If Fertility Looks Unexpectedly High (&gt; 2.8)</h3>
+          <p style="margin-top:6px;">
+            &bull; <strong>Too little training data?</strong> With &lt; 1,000 approved sentences, use smaller <code>--vocab-size 1000</code> or <code>1500</code> and review more batches from <code>/review</code>.<br/>
+            &bull; <strong>Noisy tokens in <code>train.txt</code>?</strong> Check if TOC numbers, stray English abbreviations, or Amharic glosses slipped into Approved sentences.<br/>
+            &bull; <strong><code>፡</code> (Ethiopic word-space) mismatch?</strong> Make sure your sentences went through NFKC/normalizer so spaces are consistent.
+          </p>
+        </div>
+      </div>
+
+      <div class="callout green" style="margin-top:16px;">
+        <strong>Next Phases After You Finish Benchmarking Today:</strong><br/>
+        1. Save your Markdown table &amp; sample subword splits into your thesis evaluation notes.<br/>
+        2. <strong>Optional Code Upgrade:</strong> We can integrate <code>mBERT</code> &amp; <code>NLLB-200</code> cleanly as optional flags directly inside <code>src/ml/tokenizer/benchmark.py</code> (e.g. <code>--compare-hf</code>) and export JSON/CSV thesis charts automatically.<br/>
+        3. <strong>Stage 3B &amp; Stage 4:</strong> Extend <code>src/ml/morphology/affix_tables.py</code> with Ge&rsquo;ez-script Awingi affixes, then move into embedding/RAG evaluation on <code>/agronomy</code> and LLM LoRA fine-tuning using your curated dataset!
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      document.getElementById('themeBtn').textContent = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+      try { localStorage.setItem('awingi_guidance_theme', isDark ? 'dark' : 'light'); } catch {}
+    }
+    (function initTheme() {
+      try {
+        if (localStorage.getItem('awingi_guidance_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.getElementById('themeBtn').textContent = 'Switch to Light Mode';
+        }
+      } catch {}
+    })();
+
+    function copyCode(btn) {
+      const pre = btn.parentElement.querySelector('pre');
+      if (!pre) return;
+      navigator.clipboard.writeText(pre.textContent).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      });
+    }
+  </script>
+</body>
+</html>

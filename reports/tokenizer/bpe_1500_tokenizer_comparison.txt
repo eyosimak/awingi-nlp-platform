@@ -1,0 +1,8 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+| Tokenizer | Total Tokens | Words | Fertility (tokens/word) | Chars/Token | UNK Rate |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Word-Level Baseline** | 955 | 955 | **1.00** | 5.29 | 0.00% |
+| **Awingi SPM (Ours)** | 2,101 | 955 | **2.20** | 2.41 | 0.00% |
+| **NLLB-200 Baseline** | 3,617 | 955 | **3.79** | 1.40 | 5.36% |
+| **mBERT Baseline** | 1,104 | 955 | **1.16** | 4.58 | 96.47% |
+| **Character-Level Baseline** | 4,206 | 955 | **4.40** | 1.20 | 0.00% |

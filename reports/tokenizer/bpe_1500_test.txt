@@ -1,0 +1,24 @@
+<frozen runpy>:130: RuntimeWarning: 'src.ml.tokenizer.benchmark' found in sys.modules after import of package 'src.ml.tokenizer', but prior to execution of 'src.ml.tokenizer.benchmark'; this may result in unpredictable behaviour
+
+=== Awingi Tokenizer Benchmark Report ===
+| Tokenizer | Total Tokens | Words | Fertility (tokens/word) | Chars/Token | UNK Rate |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Word-Level Baseline** | 955 | 955 | **1.00** | 5.29 | 0.00% |
+| **Awingi SentencePiece** | 2,101 | 955 | **2.20** | 2.41 | 0.00% |
+| **Character-Level Baseline** | 4,206 | 955 | **4.40** | 1.20 | 0.00% |
+
+--- Sample Subword Segmentations ---
+Sentence:  እኒጛ ችግርካስኪላ ሚንችካ ሜልካ እይስታና።
+Subwords:  ['▁እኒጛ', '▁ችግርካ', 'ስኪላ', '▁ሚንችካ', '▁ሜ', 'ልካ', '▁እይስታ', 'ና።'] (fertility: 1.6)
+
+Sentence:  መለሰ አኹ ባምባሳ ዴፌራላኪ።
+Subwords:  ['▁መ', 'ለ', 'ሰ', '▁አኹ', '▁ባ', 'ምባ', 'ሳ', '▁ዴ', 'ፌ', 'ራ', 'ላኪ።'] (fertility: 2.75)
+
+Sentence:  አብታሚ ታፊውሳ አንኬ ኾላኽ።
+Subwords:  ['▁አብ', 'ታ', 'ሚ', '▁ታ', 'ፊ', 'ውሳ', '▁አንኬ', '▁ኾ', 'ላኽ።'] (fertility: 2.25)
+
+Sentence:  ቼፍስ ፄውስታው ፅናት /Quantitative Research/ እን ፅናቱ ዙንክ ስም ርዳትፃውስታጊ ቼፎ ጌሌፃንቲ፤ ንባርካ ታናታንስታኑ ስታስቲክሱሳ ሴሎ ስራ ፄዋኬማ ያኻኑ ያኹስ ሚንቾ ጊዞ ትምናቶ ያኹኪ ቲዮሪ ሞሬኬዝስታማ ፄውስታው ምርምሪያኽ።
+Subwords:  ['▁ቼፍስ', '▁ፄውስታው', '▁ፅናት', '▁/', '<0x51>', '<0x75>', '<0x61>', '<0x6E>', '<0x74>', '<0x69>', '<0x74>', '<0x61>', '<0x74>', '<0x69>', '<0x76>', '<0x65>', '▁', '<0x52>', '<0x65>', '<0x73>', '<0x65>', '<0x61>', '<0x72>', '<0x63>', '<0x68>', '/', '▁እን', '▁ፅናቱ', '▁ዙንክ', '▁ስ', 'ም', '▁ርዳት', 'ፃ', 'ውስታ', 'ጊ', '▁ቼ', 'ፎ', '▁ጌሌ', 'ፃንቲ', '፤', '▁ንባ', 'ርካ', '▁ታናታ', 'ንስታ', 'ኑ', '▁', 'ስታ', 'ስ', 'ቲ', 'ክ', 'ሱሳ', '▁ሴ', 'ሎ', '▁ስራ', '▁ፄዋ', 'ኬ', 'ማ', '▁ያኻ', 'ኑ', '▁ያኹስ', '▁ሚንቾ', '▁ጊዞ', '▁ት', 'ም', 'ና', 'ቶ', '▁ያኹኪ', '▁ቲ', 'ዮ', 'ሪ', '▁ሞ', 'ሬኬ', 'ዝ', 'ስታማ', '▁ፄውስታው', '▁ምርምሪ', 'ያኽ።'] (fertility: 2.75)
+
+Sentence:  ካኒ ሌኬምስታይላኽ።
+Subwords:  ['▁ካ', 'ኒ', '▁ሌ', 'ኬም', 'ስታይላኽ።'] (fertility: 2.5)
