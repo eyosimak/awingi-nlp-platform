@@ -6,6 +6,7 @@ for extracted Awingi sentences.
 
 from datetime import datetime
 from typing import Optional
+from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Form, Query, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import func
@@ -29,6 +30,7 @@ async def review_page(
     document_id: str = Query(default="all"),
     batch_id: str = Query(default=""),
     q: Optional[str] = Query(default=None),
+    source_approved: Optional[int] = Query(default=None, ge=0),
     db: Session = Depends(get_db),
     user: User = Depends(require_authorized_page(["reviewer", "admin"])),
 ):
@@ -99,6 +101,16 @@ async def review_page(
         if row[0]
     ]
     documents_list = db.query(Document).order_by(Document.created_at.desc()).all()
+    selected_source = None
+    source_pending_count = 0
+    if document_id and document_id != "all":
+        selected_source = db.query(Document).filter(Document.id == document_id).first()
+        if selected_source:
+            source_pending_count = db.query(Sentence).filter(
+                Sentence.document_id == selected_source.id,
+                Sentence.status == "pending",
+                Sentence.is_duplicate == False,
+            ).count()
 
     return templates.TemplateResponse(
         request=request,
@@ -115,6 +127,9 @@ async def review_page(
             "batch_filter": clean_batch_id,
             "domains": sorted(domains),
             "documents_list": documents_list,
+            "selected_source": selected_source,
+            "source_pending_count": source_pending_count,
+            "source_approved": source_approved,
             "search_query": q or "",
             "counts": counts,
             "user": user,
@@ -314,3 +329,38 @@ async def batch_approve(
             )
             db.commit()
     return RedirectResponse(url=safe_next_url(return_url, "/review"), status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/review/source/batch-approve")
+async def batch_approve_source(
+    document_id: str = Form(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_authorized_page(["reviewer", "admin"])),
+):
+    """Approve every pending, nonduplicate sentence from one selected source document."""
+    source = db.query(Document).filter(Document.id == document_id).first()
+    approved_count = 0
+    if source:
+        pending_query = db.query(Sentence).filter(
+            Sentence.document_id == source.id,
+            Sentence.status == "pending",
+            Sentence.is_duplicate == False,
+        )
+        approved_count = pending_query.count()
+        if approved_count:
+            pending_query.update(
+                {
+                    Sentence.status: "approved",
+                    Sentence.reviewed_by: user.id,
+                    Sentence.reviewed_at: datetime.utcnow(),
+                },
+                synchronize_session=False,
+            )
+            db.commit()
+
+    target = "/review?" + urlencode({
+        "status": "pending",
+        "document_id": document_id,
+        "source_approved": approved_count,
+    })
+    return RedirectResponse(url=target, status_code=status.HTTP_303_SEE_OTHER)

@@ -35,11 +35,30 @@
                     </button>
                 </form>
             {% endif %}
+            {% if status_filter == 'pending' and selected_source and source_pending_count > 0 %}
+                <form method="POST" action="/review/source/batch-approve" @submit="if (!confirm('Approve all {{ source_pending_count }} pending sentences from this source, across every page and domain?')) { $event.preventDefault(); } else { sourceApproving = true; }">
+                    <input type="hidden" name="document_id" value="{{ selected_source.id }}">
+                    <button type="submit" :disabled="sourceApproving" class="text-xs px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-semibold transition-colors flex items-center gap-1 shadow-xs">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        <span x-text="sourceApproving ? 'Approving Source...' : 'Approve Source (' + {{ source_pending_count }} + ')'">Approve Source ({{ source_pending_count }})</span>
+                    </button>
+                </form>
+            {% endif %}
             <a href="/ingest" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-semibold transition-colors">
                 + Add Data
             </a>
         </div>
     </div>
+
+    {% if source_approved is not none %}
+        <div role="status" class="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 text-xs text-emerald-800 dark:text-emerald-300">
+            {% if source_approved > 0 %}
+                Approved {{ source_approved }} pending sentences from this source.
+            {% else %}
+                No pending sentences remained in this source.
+            {% endif %}
+        </div>
+    {% endif %}
 
     <!-- Filter Toolbar -->
     <div class="bg-white dark:bg-[#111827] p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-4">
@@ -366,6 +385,7 @@
             flagModalOpen: false,
             editModalOpen: false,
             batchApproving: false,
+            sourceApproving: false,
             submittingId: '',
             activeSentenceId: '',
             flagNote: '',
