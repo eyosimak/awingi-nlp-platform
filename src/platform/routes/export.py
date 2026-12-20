@@ -209,7 +209,7 @@ async def export_corpus(
     train_ratio: float = Query(default=0.8, ge=0.0, le=1.0),
     val_ratio: float = Query(default=0.1, ge=0.0, le=1.0),
     seed: int = Query(default=42),
-    persist_splits: bool = Query(default=True),
+    persist_splits: bool = Query(default=False),
     db: Session = Depends(get_db),
     user: User = Depends(require_authorized_page(["reviewer", "admin"], redirect_unauthenticated=False)),
 ):
@@ -289,7 +289,8 @@ async def export_corpus(
     )
 
     if persist_splits and n > 0:
-        chunk_size = 500
+        # Keep round trips to hosted databases small for full corpus exports.
+        chunk_size = 5000
         for split_name, split_sents in splits.items():
             ids = [s.id for s in split_sents]
             for idx in range(0, len(ids), chunk_size):
